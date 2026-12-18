@@ -62,6 +62,10 @@ target/powerpc-apple-macos9/release/hello        the application, with its resou
                                                  the file system has one (macOS)
 target/powerpc-apple-macos9/release/hello.bin    the same as MacBinary: copy this one to a Mac
                                                  or an emulator (it survives any file system)
+target/powerpc-apple-macos9/release/hello.xcoff  the debug file (hello.elf for 68k): the symbols and,
+                                                 in a build with debug information, the DWARF, for
+                                                 gdb on this computer. The program holds neither.
+                                                 MAC_DEBUG_FILE=0 leaves it out.
 ```
 
 Programs use the standard library as on any target (`println!`, `std::fs`, `std::thread`,

@@ -17,7 +17,12 @@
 //! * it adds the resources that the `mac-toolbox-rsrc` macros defined, which are records in
 //!   the section `.mac_rsrc` of the objects;
 //! * it writes `<output>` (a Mac file with both forks on macOS, the data fork alone
-//!   elsewhere) and `<output>.bin` (MacBinary), without cargo's hash in the name.
+//!   elsewhere) and `<output>.bin` (MacBinary), without cargo's hash in the name;
+//! * it has the linker write the debug file beside the `.bin` file: `<output>.xcoff` for
+//!   PowerPC, `<output>.elf` for 68k. That file holds the program's sections, its symbols
+//!   and the objects' debug information (DWARF), in the format of the objects, for a
+//!   debugger on this computer (gdb). The program itself holds none of that, and is the
+//!   same with and without the file.
 //!
 //! Options, each given to rustc as `-C link-arg=...`:
 //!
@@ -47,6 +52,7 @@
 //! MAC_CLIB_ANY=1         link with a C library that lacks what std needs
 //! MAC_UNWIND=DIR         another libunwind.a (DIR/ppc, DIR/m68k), for panic=unwind
 //! MAC_PEF_LD, MAC_CODE_LD   another linker in place of mac-link/lld
+//! MAC_DEBUG_FILE=0       do not write the debug file (see below)
 //! MAC_LINK_VERBOSE=1     print rustc's arguments and the linker's command line
 //! MAC_LINK_SUMMARY=1     print what was linked
 //! SOURCE_DATE_EPOCH      the dates in the .bin file (default: now)
@@ -959,6 +965,16 @@ fn run() -> Res<i32> {
             c
         }
     };
+    let folder = final_folder(Path::new(&plain).parent().unwrap_or(Path::new("")));
+    if env::var("MAC_DEBUG_FILE").ok().as_deref() != Some("0") {
+        // The symbols and the debug information, for a debugger on this computer: nothing of
+        // them goes into the program.
+        let suffix = match cpu {
+            Cpu::Ppc => "xcoff",
+            Cpu::M68k => "elf",
+        };
+        cmd.arg("--debug-file").arg(folder.join(format!("{base}.{suffix}")));
+    }
     cmd.arg("-o").arg(&linked).arg("--name").arg(&name);
     cmd.arg("--creator").arg(opts.get("creator").map_or("????", String::as_str));
     cmd.arg("--type").arg(opts.get("type").map_or("APPL", String::as_str));
@@ -1015,7 +1031,6 @@ fn run() -> Res<i32> {
     }
     file.rsrc = write_fork(&resources)?;
 
-    let folder = final_folder(Path::new(&plain).parent().unwrap_or(Path::new("")));
     let bin = folder.join(format!("{base}.bin"));
     fs::write(&bin, macbinary(&file)).map_err(|e| format!("cannot write {}: {e}", bin.display()))?;
     // The same as a Mac file: both forks, and the type and creator.
