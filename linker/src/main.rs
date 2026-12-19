@@ -713,6 +713,22 @@ const MEM_PLAN: &[(&str, &str, Unit)] = &[
     ("mem-flags", "MAC_MEM_FLAGS", Unit::List),
 ];
 
+/// A --mac-KEY=VALUE option (or --mac-stack-paint) as its key and value. Any other
+/// argument that starts with --mac- is an error: `-C link-arg=--mac-pool -C link-arg=300`
+/// would otherwise leave the program without its option, silently.
+fn mac_option(arg: &str) -> Res<Option<(String, String)>> {
+    let Some(rest) = arg.strip_prefix("--mac-") else {
+        return Ok(None);
+    };
+    if let Some((k, v)) = rest.split_once('=') {
+        return Ok(Some((k.to_string(), v.to_string())));
+    }
+    if rest == "stack-paint" {
+        return Ok(Some(("stack-paint".into(), "1".into())));
+    }
+    Err(format!("{arg}: give the value after '=' ({arg}=VALUE)"))
+}
+
 fn is_mem_key(key: &str) -> bool {
     MEM_PLAN.iter().any(|(k, _, _)| *k == key)
 }
@@ -871,10 +887,8 @@ fn run() -> Res<i32> {
         if a == "-o" {
             output = args.get(i + 1).cloned();
             i += 1;
-        } else if let Some((k, v)) = a.strip_prefix("--mac-").and_then(|r| r.split_once('=')) {
-            opts.insert(k.to_string(), v.to_string());
-        } else if a == "--mac-stack-paint" {
-            opts.insert("stack-paint".into(), "1".into());
+        } else if let Some((k, v)) = mac_option(a)? {
+            opts.insert(k, v);
         } else if a == "-L" && i + 1 < args.len() {
             search.push(args[i + 1].clone());
             i += 1;
@@ -1308,6 +1322,18 @@ mod tests {
         assert_eq!(program_size(&[res(b"STR ", -1, b"", b"x")]), None);
         assert_eq!(program_size(&[size(0, 1 << 20, 1 << 19), size(-1, 3 << 20, 2 << 20)]).as_deref(), Some("3072,2048"));
         assert_eq!(program_size(&[size(0, 1 << 20, 1500 * 1024)]).as_deref(), Some("1024,1500"));
+    }
+
+    #[test]
+    fn mac_options() {
+        let kv = |k: &str, v: &str| Some((k.to_string(), v.to_string()));
+        assert_eq!(mac_option("--mac-pool=300").unwrap(), kv("pool", "300"));
+        assert_eq!(mac_option("--mac-mem-flags=").unwrap(), kv("mem-flags", ""));
+        assert_eq!(mac_option("--mac-stack-paint").unwrap(), kv("stack-paint", "1"));
+        assert_eq!(mac_option("--gc-sections").unwrap(), None);
+        assert_eq!(mac_option("300").unwrap(), None);
+        assert!(mac_option("--mac-pool").is_err());
+        assert!(mac_option("--mac-size").is_err());
     }
 
     #[test]
