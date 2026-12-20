@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the classic Mac OS Rust toolchain as the rustup toolchain `classic-mac`.
 #
-#   curl -fsSL https://raw.githubusercontent.com/kirkbrauer/rust-classic-mac-toolchain/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/main/install.sh | sh
 #
 # It downloads the latest release for this machine, unpacks it under
 # ~/.local/share/rust-classic-mac (CLASSIC_MAC_HOME names another folder) and runs
@@ -13,7 +13,7 @@
 # CLASSIC_MAC_RELEASE=nightly-2026-12-16 installs that release instead of the latest;
 # CLASSIC_MAC_TOOLCHAIN=name links it under another name.
 set -eu
-repo=https://github.com/kirkbrauer/rust-classic-mac-toolchain
+repo=https://github.com/mac-toolbox-rs/toolchain
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) host=aarch64-apple-darwin ;;
     Linux-x86_64) host=x86_64-unknown-linux-gnu ;;

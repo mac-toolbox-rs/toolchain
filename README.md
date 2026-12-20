@@ -23,7 +23,7 @@ You need [rustup](https://rustup.rs); nothing else.
 ### As the toolchain `classic-mac`
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kirkbrauer/rust-classic-mac-toolchain/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/main/install.sh | sh
 ```
 
 This downloads the latest release for your machine, unpacks it under
@@ -40,12 +40,12 @@ cargo +classic-mac build --release --target m68k-apple-macos
 The `dist` branch of this repository is a rustup dist server with one channel, `nightly`:
 
 ```bash
-export RUSTUP_DIST_SERVER=https://raw.githubusercontent.com/kirkbrauer/rust-classic-mac-toolchain/dist
+export RUSTUP_DIST_SERVER=https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/dist
 rustup toolchain install nightly-2026-12-16 --profile minimal --no-self-update \
     --target powerpc-apple-macos9 --target m68k-apple-macos
 ```
 
-(with the date of a [release](https://github.com/kirkbrauer/rust-classic-mac-toolchain/releases)).
+(with the date of a [release](https://github.com/mac-toolbox-rs/toolchain/releases)).
 `rustup target add`, `rustup update` and a `rust-toolchain.toml` work as for any toolchain, as
 long as `RUSTUP_DIST_SERVER` is set whenever rustup downloads.
 
@@ -70,7 +70,7 @@ target/powerpc-apple-macos9/release/hello.xcoff  the debug file (hello.elf for 6
 
 Programs use the standard library as on any target (`println!`, `std::fs`, `std::thread`,
 `std::net`), or `#![no_std]` with the Toolbox bindings of
-[mac-toolbox-rs](https://github.com/kirkbrauer/mac-toolbox-rs). The targets' default is
+[mac-toolbox-rs](https://github.com/mac-toolbox-rs/mac-toolbox-rs). The targets' default is
 `panic = "abort"`.
 
 Options for the linker go through rustc, for example in `.cargo/config.toml`:
@@ -95,6 +95,8 @@ folder:
 ```bash
 ls "$(rustc +classic-mac --print sysroot)/share/classic-mac/agent.bin"
 ```
+
+(For a toolchain installed from the dist server, name it instead: `+nightly-<date>`.)
 
 It is a system extension for the Mac ("Rust Host Agent", about 9 KB, for 68k Macs and Power
 Macintoshes alike) through which a program's standard output, error and input and its exit
@@ -130,10 +132,10 @@ share/doc/classic-mac                BUILD-INFO.txt (the commits it was built fr
 
 | | Repository | What it adds |
 |---|---|---|
-| Rust | [kirkbrauer/rust-classic-mac](https://github.com/kirkbrauer/rust-classic-mac) | the targets, `extern "pascal"`, the standard library's port |
-| libc crate | [kirkbrauer/libc-classic-mac-aux](https://github.com/kirkbrauer/libc-classic-mac-aux) | a classic Mac OS module |
-| LLVM, clang, lld | [kirkbrauer/clang-retro-llvm](https://github.com/kirkbrauer/clang-retro-llvm), a fork of [clang-retro/llvm](https://github.com/clang-retro/llvm) | the native linkers `pef-ld` and `code-ld`, on clang-retro's 68k and PowerPC Mac targets |
-| Mac SDK | [kirkbrauer/clang-retro-mac-sdk](https://github.com/kirkbrauer/clang-retro-mac-sdk), a fork of [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk) | C library changes the standard library needs |
+| Rust | [mac-toolbox-rs/rust](https://github.com/mac-toolbox-rs/rust) | the targets, `extern "pascal"`, the standard library's port |
+| libc crate | [mac-toolbox-rs/libc](https://github.com/mac-toolbox-rs/libc) | a classic Mac OS module |
+| LLVM, clang, lld | [mac-toolbox-rs/llvm](https://github.com/mac-toolbox-rs/llvm), a fork of [clang-retro/llvm](https://github.com/clang-retro/llvm) | the native linkers `pef-ld` and `code-ld`, on clang-retro's 68k and PowerPC Mac targets |
+| Mac SDK | [mac-toolbox-rs/mac-sdk](https://github.com/mac-toolbox-rs/mac-sdk), a fork of [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk) | C library changes the standard library needs |
 | picolibc | [clang-retro/picolibc](https://github.com/clang-retro/picolibc) | |
 
 `agent/` is the host agent's source; `scripts/build-agent.sh` builds it with the toolchain's
