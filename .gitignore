@@ -7,3 +7,4 @@ llvm-install/
 __pycache__/
 linker/target/
 agent/out/
+/target/

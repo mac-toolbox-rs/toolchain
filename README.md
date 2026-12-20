@@ -161,6 +161,25 @@ rustup toolchain link classic-mac "$PWD/toolchain"
 Needs git, Python 3, CMake, Ninja, Meson, curl and a C++ compiler. `scripts/package.py` makes
 the downloads and the rustup channel manifest from the result.
 
+## Smoke tests
+
+`runner/` is `mac-run`, which runs programs unattended in QEMU and judges them (the exit status
+and output through the host agent, the return to the Finder, or a text in RAM). The
+**Smoke** workflow builds the standard library and runtime programs of `smoke/suite.toml`
+(`smoke/programs/`) with the toolchain of each finished Toolchain run (or the latest release) and
+runs them on QEMU's Quadra 800 with the Quadra 650 ROM and the "System 7.5.3 (Run) HD" that the
+emulator site (https://mac-toolbox-rs.github.io/emulator/) hosts. mac-toolbox-rs runs its
+examples the same way, through the reusable `smoke-run.yml`. Locally:
+
+```bash
+scripts/smoke.sh                       # the q800, and Mac OS 9.2.1 (PowerPC and 68k) from the
+                                       # classic-mac library's install CD
+scripts/smoke.sh --machines q800 --toolchain live -- --filter thread
+```
+
+`runner/README.md` describes the machines, the manifests, the verdicts and the Mac OS 9 image CI
+would need (`SMOKE_OS9=hosted` then adds the Mac OS 9 rows).
+
 ## Releasing
 
 Run the **Toolchain** workflow (Actions, "Run workflow") with **publish** ticked. It builds

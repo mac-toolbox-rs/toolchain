@@ -1,0 +1,25 @@
+[package]
+name = "unwindtest"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "unwind"
+path = "src/main.rs"
+
+[[bin]]
+name = "unw-uncaught"
+path = "src/bin/uncaught.rs"
+
+[[bin]]
+name = "unw-dtor"
+path = "src/bin/dtor.rs"
+
+[[bin]]
+name = "unw-externc"
+path = "src/bin/externc.rs"
+
+[profile.release]
+panic = "unwind"
+
+[workspace]

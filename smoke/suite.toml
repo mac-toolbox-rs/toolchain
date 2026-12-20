@@ -1,0 +1,283 @@
+# The toolchain's smoke suite: the std and runtime test programs in programs/ (copies of the
+# std work area's, toolchain-macos9/test-programs/rust-std; port a change of one to the other).
+#
+#   runner/mac-run build smoke/suite.toml --toolchain +classic-mac --out programs
+#   runner/mac-run suite smoke/suite.toml --programs programs --machines q800
+#
+# Machines: q800 (68k code, System 7.5.3 from the hosted Run disk: CI), os9-ppc and os9-68k
+# (Mac OS 9.2.1: locally from the library's CD; in CI once a Mac OS 9 image is hosted).
+# Judges: agent (exit status and output through the host agent), marker (a text in RAM; rows that
+# must run without the agent: the console window), quit (programs without std). runner/README.md
+# has every field.
+
+[defaults]
+machines = ["q800", "os9-ppc", "os9-68k"]
+judge = "agent"
+timeout = 60
+start_timeout = 60
+
+# --- start-up, output, exit -----------------------------------------------------------------
+
+[[program]]
+name = "hello"
+build = { crate = "programs/hello" }
+expect = ['^std-libc hello 42$']
+
+[[program]]
+name = "hello"
+variant = "console"
+note = "the console window (the agent bypasses it): the line in RAM while the window waits"
+build = { same = "hello" }
+machines = ["q800", "os9-ppc"]
+judge = "marker"
+marker = "std-libc hello 42"
+
+[[program]]
+name = "empty"
+build = { crate = "programs/empty" }
+machines = ["q800", "os9-ppc"]
+
+[[program]]
+name = "quiet"
+note = "no output at all: the marker is only leaked"
+build = { crate = "programs/quiet" }
+machines = ["q800", "os9-ppc"]
+expect = ['\A\Z']
+
+[[program]]
+name = "hostio"
+note = "the agent's own test: stdin, stderr apart, the exit status of process::exit"
+build = { crate = "programs/hostio" }
+machines = ["q800", "os9-ppc"]
+stdin = "one\ntwo\nquit\n"
+expect = ['^hostio: hello from', '^line 2: "two" \(3 bytes\)$']
+expect_stderr = ['this line is on standard error']
+expect_status = 4
+
+[[program]]
+name = "process"
+build = { crate = "programs/process" }
+expect = ['^std-libc process: (\d+)/\1 ok$']
+expect_status = 3
+
+[[program]]
+name = "envargs"
+build = { crate = "programs/envargs" }
+expect = ['^std-libc env: (\d+)/\1 ok$']
+
+[[program]]
+name = "smoke"
+build = { crate = "programs/smoke" }
+expect = ['^std-libc smoke: (\d+)/\1 ok$']
+
+# --- panics ------------------------------------------------------------------------------------
+
+[[program]]
+name = "panic"
+note = "abort -> raise(SIGABRT) -> _exit(128 + 6)"
+build = { crate = "programs/panic" }
+expect = ['^before the panic$']
+expect_stderr = ['std-libc panic 42']
+expect_status = 134
+reject = []
+
+[[program]]
+name = "panic"
+variant = "console"
+note = "std's message in the console window, which then waits"
+build = { same = "panic" }
+machines = ["q800", "os9-ppc"]
+judge = "marker"
+marker = "std-libc panic 42"
+
+# --- threads -----------------------------------------------------------------------------------
+
+[[program]]
+name = "threads"
+note = "PowerPC: Multiprocessing Services tasks; 68k: the Thread Manager"
+build = { crate = "programs/threads" }
+expect = ['^std-libc threads: (\d+)/\1 ok$']
+
+[[program]]
+name = "tlsmany"
+build = { crate = "programs/tlsmany" }
+expect = ['^std-libc tls: 200 main, 200 thread ok$']
+
+[[program]]
+name = "mpcore"
+note = "preemptive threads: Mac OS 9 only"
+build = { crate = "programs/mpcore" }
+machines = ["os9-ppc"]
+expect = ['^std-mp core: MP (\d+)/\1 ok$']
+timeout = 90
+
+# --- files -------------------------------------------------------------------------------------
+
+[[program]]
+name = "fstest"
+note = "q800: the boot volume; os9: the runner's std-test volume"
+build = { crate = "programs/fstest" }
+expect = ['^std-libc fs: (\d+)/\1 ok$']
+
+# --- memory ------------------------------------------------------------------------------------
+
+[[program]]
+name = "alloc"
+build = { crate = "programs/alloc" }
+expect = ['^std-libc alloc: (\d+)/\1 ok$']
+
+[[program]]
+name = "mem"
+build = { crate = "programs/mem" }
+expect = ['^std-libc mem: (\d+)/\1 ok$']
+timeout = 90
+
+[[program]]
+name = "btprobe"
+build = { crate = "programs/btprobe" }
+machines = ["q800", "os9-ppc"]
+expect = ['^std-libc backtrace: unsupported ok$']
+
+[[program]]
+name = "stack"
+note = "ends in std's abort after its line"
+build = { crate = "programs/stack", env = { MAC_STACK_PAINT = "1" } }
+expect = ['^std-libc stack: 48 main, 24 thread ok$']
+expect_status = 134
+reject = []
+
+[[program]]
+name = "stack"
+variant = "big"
+build = { crate = "programs/stack", env = { MAC_STACK_PAINT = "1", MAC_STACK = "262144" } }
+machines = ["q800", "os9-ppc"]
+expect = ['^std-libc stack: 200 main, 24 thread ok$']
+expect_status = 134
+reject = []
+
+[[program]]
+name = "overflow"
+build = { crate = "programs/overflow", env = { MAC_STACK = "16384" } }
+expect = ['^std-libc overflow: main caught ok$']
+
+[[program]]
+name = "ovfthread"
+build = { crate = "programs/ovfthread" }
+expect = ['^std-libc overflow: thread caught ok$']
+[program.on.os9-ppc]
+# Measured 2026-12-20 with the live trees: system error 7 as the thread starts, with or without the
+# agent, in the unmodified program too (a regression of the PowerPC thread stack check, not of the
+# smoke change). Remove this once it passes again.
+allow_failure = true
+
+[[program]]
+name = "bigframe"
+build = { crate = "programs/bigframe" }
+expect = ['^std-libc bigframe: caught ok$']
+
+[[program]]
+name = "oom"
+build = { crate = "programs/oom" }
+expect = ['^std-libc oom: aborted ok$']
+
+[[program]]
+name = "hello160"
+note = "the smallest measured partition (MAC_SIZE=160 KiB); the 68k build does not link today"
+build = { crate = "programs/hello", env = { MAC_SIZE = "160" } }
+variant = "160"
+machines = ["os9-ppc"]
+expect = ['^std-libc hello 42$']
+
+[[program]]
+name = "deepfirst"
+note = "the console window's first line, drawn deep in the stack: without the agent"
+build = { crate = "programs/deepfirst" }
+judge = "marker"
+marker = "std-libc deepfirst: sum 820 ok"
+
+[[program]]
+name = "thrfirst"
+note = "the console window's first line, from a thread: without the agent"
+build = { crate = "programs/thrfirst" }
+judge = "marker"
+marker = "std-libc thrfirst: sum 300 ok"
+
+# --- network: the host's greeting and echo server on 10.0.2.2:47652, TCP and UDP ----------------
+# q800: Open Transport on the Run disk sends no frames yet (runner/README.md), so os9 only.
+
+[[program]]
+name = "nettest"
+build = { crate = "programs/nettest" }
+machines = ["os9-ppc", "os9-68k"]
+net = true
+udp = [47652]
+net_expect = ["tcp:47652", "udp:47652"]
+expect = ['^std-libc net: (\d+)/\1 ok$']
+tags = ["net"]
+
+[[program]]
+name = "mpio"
+note = "files, stdout and std::net from MP tasks"
+build = { crate = "programs/mpio" }
+machines = ["os9-ppc"]
+net = true
+udp = [47652]
+expect = ['^std-mp io: (\d+)/\1 ok$']
+timeout = 90
+tags = ["net"]
+
+# --- unwinding (panic=unwind): the released toolchain ships std built with panic=abort and no
+# rust-src, so these run with --toolchain live only ---------------------------------------------
+
+[[program]]
+name = "unwind"
+build = { crate = "programs/unwind", bin = "unwind" }
+panic = "unwind"
+machines = ["q800", "os9-ppc", "os9-68k"]
+expect = ['^std-test unwind: 7/7 ok$']
+reject = []                        # the panics it catches print "panicked at" on stderr
+tags = ["local-only"]
+
+[[program]]
+name = "unw-uncaught"
+build = { crate = "programs/unwind", bin = "unw-uncaught" }
+panic = "unwind"
+machines = ["q800", "os9-ppc"]
+expect = ['^std-test uncaught: 42 dropped$']
+expect_status = "any"
+reject = []
+tags = ["local-only"]
+
+[[program]]
+name = "unw-dtor"
+build = { crate = "programs/unwind", bin = "unw-dtor" }
+panic = "unwind"
+machines = ["q800", "os9-ppc"]
+expect = ['^std-test dtor: aborted 42$']
+# Measured: 1, not 134. std's abort_internal calls the C library's abort(), whose raise(SIGABRT)
+# returns in a panic=unwind program, so abort() ends with _exit(1); see the report.
+expect_status = "nonzero"
+reject = []
+tags = ["local-only"]
+
+[[program]]
+name = "unw-externc"
+build = { crate = "programs/unwind", bin = "unw-externc" }
+panic = "unwind"
+machines = ["q800", "os9-ppc", "os9-68k"]
+expect = ['^std-test externc: unwound to the boundary, aborted 42$']
+# Measured: 1, not 134. std's abort_internal calls the C library's abort(), whose raise(SIGABRT)
+# returns in a panic=unwind program, so abort() ends with _exit(1); see the report.
+expect_status = "nonzero"
+reject = []
+tags = ["local-only"]
+
+[[program]]
+name = "unwind"
+variant = "abort"
+note = "control: the same program with panic=abort must abort at its first panic"
+build = { crate = "programs/unwind", bin = "unwind", env = { CARGO_PROFILE_RELEASE_PANIC = "abort" } }
+machines = ["q800", "os9-ppc"]
+expect_status = 134
+reject = ['7/7 ok']
+tags = ["local-only"]

@@ -1,0 +1,172 @@
+# Run a smoke manifest's programs in QEMU (reusable). The caller builds the programs and uploads
+# them as an artifact (<program>[-variant]-<cpu>.bin, plus agent.bin); this workflow shards the
+# manifest's rows over a few jobs, each running 3 emulators at a time, and reports JUnit, a step
+# summary and the logs (screenshots of what failed).
+#
+# Machines: q800 boots the hosted Quadra 650 ROM and "System 7.5.3 (Run) HD" from the emulator site
+# (https://mac-toolbox-rs.github.io/emulator/, checked against runner/assets.lock.json). os9-ppc and
+# os9-68k run only when the caller passes os9: hosted (the repository variable SMOKE_OS9) and a
+# Mac OS 9 image is hosted (runner/README.md, "Mac OS 9 in CI"); otherwise their rows are skipped.
+name: Smoke run
+
+on:
+  workflow_call:
+    inputs:
+      manifest:
+        description: The manifest, relative to the caller's repository
+        type: string
+        required: true
+      programs-artifact:
+        description: The artifact with the built programs and agent.bin
+        type: string
+        required: true
+      machines:
+        type: string
+        default: q800
+      exclude-tags:
+        type: string
+        default: local-only,net
+      shards:
+        description: Jobs to spread the rows over
+        type: number
+        default: 2
+      jobs:
+        description: Emulators at a time in each job
+        type: number
+        default: 3
+      runner-ref:
+        description: The commit of mac-toolbox-rs/toolchain whose runner/ runs the manifest
+        type: string
+        default: main
+      qemu:
+        description: "source: QEMU from runner/qemu.lock, built once and cached; apt: Ubuntu's"
+        type: string
+        default: source
+      os9:
+        description: "'hosted' to run the os9 rows on a hosted Mac OS 9 image"
+        type: string
+        default: ''
+      informational:
+        description: Report failures without failing the workflow (the apt QEMU canary)
+        type: boolean
+        default: false
+      time-scale:
+        description: Multiplies every time limit (the runners emulate more slowly than a desktop Mac)
+        type: string
+        default: '2'
+      name:
+        description: A name for the results artifact and the summary
+        type: string
+        default: smoke
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      machines: ${{ steps.plan.outputs.machines }}
+    steps:
+      - id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+          MACHINES: ${{ inputs.machines }}
+          OS9: ${{ inputs.os9 }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          n = max(1, int(os.environ["SHARDS"]))
+          machines = [m for m in os.environ["MACHINES"].split(",") if m]
+          if os.environ.get("OS9") != "hosted":
+              machines = [m for m in machines if not m.startswith("os9")] or ["q800"]
+          print("shards=" + json.dumps(list(range(1, n + 1))))
+          print("machines=" + ",".join(machines))
+          EOF
+
+  run:
+    needs: plan
+    name: ${{ inputs.name }} (${{ matrix.shard }}/${{ inputs.shards }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: caller
+      - uses: actions/checkout@v4
+        with:
+          repository: mac-toolbox-rs/toolchain
+          ref: ${{ inputs.runner-ref }}
+          path: toolchain
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y hfsutils
+          if [ "${{ inputs.qemu }}" = apt ]; then
+            sudo apt-get install -y qemu-system-misc qemu-system-ppc qemu-utils
+          else
+            sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev \
+              libpixman-1-dev libslirp-dev libfdt-dev zlib1g-dev
+          fi
+
+      - name: QEMU cache
+        if: inputs.qemu != 'apt'
+        id: qemu-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/qemu
+          key: qemu-${{ runner.os }}-${{ hashFiles('toolchain/runner/qemu.lock', 'toolchain/scripts/build-qemu.sh') }}
+      - name: QEMU (from source)
+        if: inputs.qemu != 'apt' && steps.qemu-cache.outputs.cache-hit != 'true'
+        run: toolchain/scripts/build-qemu.sh "$HOME/qemu"
+      - name: QEMU on the path
+        run: |
+          if [ "${{ inputs.qemu }}" != apt ]; then echo "$HOME/qemu/bin" >> "$GITHUB_PATH"; fi
+      - run: qemu-system-m68k --version && qemu-system-ppc --version
+
+      - name: ROM and disks cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mac-run
+          key: mac-run-assets-${{ hashFiles('toolchain/runner/assets.lock.json') }}
+      - name: ROM and disks (from the emulator site, checked against the lock file)
+        run: python3 toolchain/runner/mac-run assets fetch
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.programs-artifact }}
+          path: programs
+
+      - name: Run
+        id: run
+        continue-on-error: ${{ inputs.informational }}
+        env:
+          OS9: ${{ inputs.os9 }}
+        run: |
+          os9=""
+          if [ "$OS9" = hosted ]; then os9="--os9 hosted"; fi
+          python3 toolchain/runner/mac-run suite "caller/${{ inputs.manifest }}" \
+            --programs programs --agent programs/agent.bin $os9 \
+            --machines "${{ needs.plan.outputs.machines }}" \
+            --exclude-tags "${{ inputs.exclude-tags }}" \
+            --shard "${{ matrix.shard }}/${{ inputs.shards }}" --jobs "${{ inputs.jobs }}" \
+            --out results --junit results/junit.xml --markdown results/summary.md \
+            --title "${{ inputs.name }} ${{ matrix.shard }}/${{ inputs.shards }}" \
+            --work "$RUNNER_TEMP/w" --time-scale "${{ inputs.time-scale }}"
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f results/summary.md ]; then cat results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.name }}-results-${{ matrix.shard }}
+          path: results
+          if-no-files-found: ignore

@@ -1,0 +1,25 @@
+{
+  "site": "https://mac-toolbox-rs.github.io/emulator/",
+  "rom": {
+    "id": "quadra-650",
+    "prefix": "Quadra-650",
+    "path": "assets/0/Quadra-650-CNvK5ofg.rom",
+    "sha256": "05ad753fb594e656cf078023ec189e09e2a7655a780de993b75b8c51ed6b09ca",
+    "size": 1048576
+  },
+  "header": {
+    "site_path": "smoke/apple-scsi-4.3.hda",
+    "url": "https://raw.githubusercontent.com/mihaip/infinite-mac/203cc8c37050271680bf3ed05edf36e3c5528ad6/src/Data/Device%20Image%20Header%20(Apple%20SCSI%204.3%20Driver).hda",
+    "sha256": "0b21e3dcb7aa1c491154d66278261d23b62b3dfe6d06b949ba55013027c1510e"
+  },
+  "disks": {
+    "q800-run": {
+      "name": "System 7.5.3 (Run) HD",
+      "manifest": "assets/0/System 7.5.3 (Run) HD.dsk-B9nSfCni.js",
+      "sha256": "136c8e8d4c735c164a279e1c997c3ba570f7b18a9d83c79ed25f2ad03f6507c4",
+      "totalSize": 104857600,
+      "chunkSize": 262144,
+      "chunks": 123
+    }
+  }
+}

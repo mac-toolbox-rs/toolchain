@@ -1,0 +1,6 @@
+# The QEMU the smoke tests run with in CI (scripts/build-qemu.sh builds it; the workflow caches it
+# keyed on this file). 10.2.1 is the release every local measurement used. The sha256 is the one
+# Homebrew's formula for 10.2.1 pins for the same tarball.
+QEMU_VERSION=10.2.1
+QEMU_URL=https://download.qemu.org/qemu-10.2.1.tar.xz
+QEMU_SHA256=a3717477d8e2c84d630bfffbc20f6cd3293eb45aa1e6dac6d0cc27689991c9e1

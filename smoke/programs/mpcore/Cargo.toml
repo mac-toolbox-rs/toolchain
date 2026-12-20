@@ -1,0 +1,13 @@
+[package]
+name = "mpcore"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+# Link a __mac_thread_config that asks for the Thread Manager's cooperative threads.
+coop = []
+
+[profile.release]
+panic = "abort"
+
+[workspace]

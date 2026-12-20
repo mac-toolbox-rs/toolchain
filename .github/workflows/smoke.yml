@@ -1,0 +1,102 @@
+# Smoke tests of the toolchain: the standard library and runtime programs of smoke/suite.toml,
+# built with a toolchain and run in QEMU (smoke-run.yml). The toolchain is the x86_64 Linux build
+# of a finished Toolchain run (workflow_run, or the run id given to workflow_dispatch), else the
+# latest release from the rustup channel.
+name: Smoke
+
+on:
+  workflow_run:
+    workflows: [Toolchain]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      toolchain-run:
+        description: A Toolchain run id whose dist-x86_64-unknown-linux-gnu artifact to test (empty = the latest release)
+        type: string
+        default: ''
+      machines:
+        description: Machines (os9 rows need the repository variable SMOKE_OS9=hosted)
+        type: string
+        default: q800,os9-ppc,os9-68k
+  push:
+    branches: [main]
+    paths: [runner/**, smoke/**, scripts/build-qemu.sh, .github/workflows/smoke*.yml]
+  pull_request:
+    paths: [runner/**, smoke/**, scripts/build-qemu.sh, .github/workflows/smoke*.yml]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  unit:
+    name: Runner unit tests
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -v runner/tests
+      - name: The manifest loads
+        run: python3 -c "import sys; sys.path.insert(0, 'runner'); from macrun import manifest as m; print(len(m.expand(m.load('smoke/suite.toml'))), 'rows')"
+
+  build:
+    name: Build the programs
+    needs: unit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain from a Toolchain run
+        if: github.event_name == 'workflow_run' || inputs.toolchain-run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-x86_64-unknown-linux-gnu
+          path: dist
+          run-id: ${{ github.event.workflow_run.id || inputs.toolchain-run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install it
+        run: |
+          if [ -d dist ]; then
+            mkdir -p "$RUNNER_TEMP/tc"
+            tar -xJf dist/rust-classic-mac-nightly-x86_64-unknown-linux-gnu.tar.xz -C "$RUNNER_TEMP/tc"
+            rustup toolchain link classic-mac "$RUNNER_TEMP/tc/rust-classic-mac-nightly-x86_64-unknown-linux-gnu"
+          else
+            sh install.sh
+          fi
+          rustc +classic-mac -V
+      - name: Build
+        run: python3 runner/mac-run build smoke/suite.toml --toolchain +classic-mac --out programs --exclude-tags local-only --online
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-programs
+          path: programs/*.bin
+
+  run:
+    needs: build
+    uses: ./.github/workflows/smoke-run.yml
+    with:
+      manifest: smoke/suite.toml
+      programs-artifact: smoke-programs
+      machines: ${{ inputs.machines || 'q800,os9-ppc,os9-68k' }}
+      runner-ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      os9: ${{ vars.SMOKE_OS9 }}
+      name: std
+
+  apt-qemu:
+    name: Ubuntu's QEMU (informational)
+    needs: build
+    uses: ./.github/workflows/smoke-run.yml
+    with:
+      manifest: smoke/suite.toml
+      programs-artifact: smoke-programs
+      machines: q800
+      shards: 1
+      runner-ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      qemu: apt
+      informational: true
+      name: std-apt-qemu
