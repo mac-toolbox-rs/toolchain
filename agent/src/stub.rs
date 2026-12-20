@@ -57,16 +57,21 @@ pub struct Saved {
 }
 const _: () = assert!(size_of::<Saved>() == 62); // as driver.S pushes it
 
+/// Takes the vectors (on), or gives the old ones back. Taken twice, it keeps the vectors it found
+/// the first time, not its own.
 fn hooks(on: bool) {
+    let taken = DEBUGGING.get();
     for i in 0..VECTORS.len() {
         let at = VECTORS[i] as usize * 4;
         // SAFETY: the exception vectors are long words of low memory, and exc_offsets is
         // driver.S's table of the handlers, which stay (this block is in the system heap).
         unsafe {
             if on {
-                OLD_VECTORS[i].set(tb::low(at));
+                if !taken {
+                    OLD_VECTORS[i].set(tb::low(at));
+                }
                 tb::set_low(at, exc_2 as *const () as usize as u32 + exc_offsets[i] as u32);
-            } else {
+            } else if taken {
                 tb::set_low(at, OLD_VECTORS[i].get());
             }
         }
@@ -83,9 +88,7 @@ pub fn start() {
 
 /// The program ended: gives the vectors back.
 pub fn stop() {
-    if DEBUGGING.get() {
-        hooks(false);
-    }
+    hooks(false);
 }
 
 /// Copies memory that may not be there: false when it is not (a bus error, which stub_copy
@@ -287,12 +290,17 @@ pub unsafe extern "C" fn stub_enter(s: *mut Saved) {
                 let ok = unsafe { copy(addr as usize as *mut u8, tmp.as_ptr(), tmp.len()) };
                 reply(if ok { b"OK" } else { b"E01" });
             }
-            command @ (b's' | b'c') => {
+            command @ (b's' | b'c' | b'D') => {
                 // A trap that is still there is not gdb's (it takes its own out before it goes
-                // on): the stop at the program's start. Go past it.
+                // on or detaches): the stop at the program's start. Go past it.
                 // SAFETY: the program's code, at its pc.
                 if unsafe { read_word(*pc) } == Some(TRAP15) {
                     *pc += 2;
+                }
+                if command == b'D' {
+                    reply(b"OK");
+                    hooks(false);
+                    break;
                 }
                 if command == b'c' {
                     break;
@@ -320,11 +328,6 @@ pub unsafe extern "C" fn stub_enter(s: *mut Saved) {
                 hooks(false);
                 ATTACHED.set(false);
                 *pc = stub_exit as *const () as usize as u32;
-                break;
-            }
-            b'D' => {
-                reply(b"OK");
-                hooks(false);
                 break;
             }
             _ => reply(b""),

@@ -20,7 +20,7 @@ const DATA: usize = 6;
 const BYTE_WAIT: u32 = 60;
 
 #[inline(always)]
-fn ticks() -> u32 {
+pub fn ticks() -> u32 {
     // SAFETY: Ticks is a long word of low memory, which every Mac has (on Mac OS 9 too: low
     // memory is mapped for PowerPC code); the system changes it at interrupt time.
     unsafe { ptr::read_volatile(TICKS as *const u32) }
@@ -141,14 +141,21 @@ pub fn send(kind: u8, head: &[u8], body: &[u8]) {
 /// those. `wait` is for the frame's start, in ticks (0: no limit).
 #[cfg_attr(target_arch = "powerpc", unsafe(export_name = "serial_receive"), inline(never))]
 pub fn receive(buf: &mut [u8], wait: u32) -> Option<(u8, u16)> {
+    let mut c = get(wait)?;
     loop {
-        if get(wait)? != 0x01 {
-            continue;
+        if c == 0x01 {
+            // (a byte that does not come in time is not the start of a frame either)
+            match get(if wait != 0 { wait } else { BYTE_WAIT }) {
+                Some(b'R') => break,
+                // Not 'R': it may be the 01 of a frame that a stray 01 came before.
+                Some(next) => {
+                    c = next;
+                    continue;
+                }
+                None => {}
+            }
         }
-        // (a byte that does not come in time is not the start of a frame either)
-        if get(if wait != 0 { wait } else { BYTE_WAIT }) == Some(b'R') {
-            break;
-        }
+        c = get(wait)?;
     }
     let kind = get(BYTE_WAIT)?;
     let hi = get(BYTE_WAIT)?;

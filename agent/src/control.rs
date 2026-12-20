@@ -67,17 +67,31 @@ pub unsafe extern "C" fn agent_control(pb: *mut ControlParam) -> i32 {
             let [b0, b1, b2, b3] = pb.arg2.to_be_bytes();
             let head = [crate::VERSION, pb.arg0 as u8, a0, a1, a2, a3, b0, b1, b2, b3];
             ATTACHED.set(false);
+            // The program before may have ended without its exit call, with the debugger stub
+            // on: give the vectors back before anything else.
+            debugger::stop();
             serial::init();
             serial::drain();
             // SAFETY: the name is a Pascal string of the program's (CurApName): a length byte
             // and that many characters.
             let name = unsafe { core::slice::from_raw_parts(name.add(1), *name as usize) };
             serial::send(b'L', &head, name);
-            let mut wait = HOST_WAIT;
+            // The host has HOST_WAIT ticks to answer, 'l' or 'w' (then no limit). A damaged
+            // frame or another type in that time does not end the wait.
+            let give_up = serial::ticks().wrapping_add(HOST_WAIT);
+            let mut waiting = false;
             let mut reply = [0; 4];
             loop {
+                let wait = if waiting {
+                    0
+                } else {
+                    match give_up.wrapping_sub(serial::ticks()) as i32 {
+                        left @ 1.. => left as u32,
+                        _ => return NO_HOST,
+                    }
+                };
                 match serial::receive(&mut reply, wait) {
-                    Some((b'w', _)) => wait = 0,
+                    Some((b'w', _)) => waiting = true,
                     Some((b'l', n)) => {
                         ATTACHED.set(true);
                         if n >= 1 && reply[0] == 1 {
@@ -85,7 +99,6 @@ pub unsafe extern "C" fn agent_control(pb: *mut ControlParam) -> i32 {
                         }
                         return 0;
                     }
-                    None if wait != 0 => return NO_HOST,
                     _ => {}
                 }
             }
