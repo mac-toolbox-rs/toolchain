@@ -6,7 +6,7 @@ for
 | Target | Machines | Output |
 |---|---|---|
 | `powerpc-apple-macos9` | Power Macintosh, System 7.1.2 to Mac OS 9 | a PEF application |
-| `m68k-apple-macos` | 68k Macintosh, System 1 to Mac OS 8.1, and Power Macintoshes in the 68k emulator (std: a Plus with 1 MB and System 3.0 or later) | a `CODE` application |
+| `m68k-apple-macos` | 68k Macintosh, System 1 to Mac OS 8.1 (std: a Plus with 1 MB and System 3.0 or later), and Power Macintoshes in the 68k emulator | a `CODE` application |
 
 for these hosts: macOS on Apple silicon (`aarch64-apple-darwin`), Linux on x86-64
 (`x86_64-unknown-linux-gnu`) and Linux on ARM (`aarch64-unknown-linux-gnu`, glibc 2.35 or later
