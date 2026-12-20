@@ -87,6 +87,26 @@ C library's memory plan: `--mac-pool`, `--mac-pool-min`, `--mac-toolbox`, `--mac
 then computes the partition from them). `linker/src/main.rs` describes them and the
 environment variables that do the same for a whole build.
 
+## The host agent
+
+The toolchain comes with the host agent, `share/classic-mac/agent.bin` in the toolchain's
+folder:
+
+```bash
+ls "$(rustc +classic-mac --print sysroot)/share/classic-mac/agent.bin"
+```
+
+It is a system extension for the Mac ("Rust Host Agent", about 9 KB, for 68k Macs and Power
+Macintoshes alike) through which a program's standard output, error and input and its exit
+status reach a computer on the Mac's modem port. A program needs nothing for it: its C library
+calls the agent when it is there and uses its own console otherwise (the calls are the SDK's
+`runtime/libc/hostcon.c`, so `sources.env` must name an SDK commit that has it). The file is MacBinary;
+copy it to the Mac decoded, for example onto a disk image with hfsutils
+(`hcopy -m agent.bin ":System Folder:Extensions:Rust Host Agent"`) or with a MacBinary-aware
+transfer, put it in the Extensions folder (System 7 and later) or the System Folder (earlier
+systems) and restart. The line is 57600 bit/s, 8N1. The host's side, a runner for `cargo run`,
+is not in the toolchain yet; `agent/README.md` describes the agent and what was tested.
+
 ## What is in the toolchain
 
 ```
@@ -101,6 +121,8 @@ lib/rustlib/<target>/lib/self-contained
                                      the C library the standard library runs over (picolibc
                                      and the clang-retro Mac SDK's Mac layer), libunwind.a,
                                      the C headers and the 68k start code
+share/classic-mac/agent.bin          the host agent (agent/, MacBinary), the same file for
+                                     every host
 share/doc/classic-mac                BUILD-INFO.txt (the commits it was built from) and licences
 ```
 
@@ -114,6 +136,9 @@ share/doc/classic-mac                BUILD-INFO.txt (the commits it was built fr
 | Mac SDK | [kirkbrauer/clang-retro-mac-sdk](https://github.com/kirkbrauer/clang-retro-mac-sdk), a fork of [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk) | C library changes the standard library needs |
 | picolibc | [clang-retro/picolibc](https://github.com/clang-retro/picolibc) | |
 
+`agent/` is the host agent's source; `scripts/build-agent.sh` builds it with the toolchain's
+clang and `pef-ld` and the SDK's tools, and `scripts/check-agent.py` checks a built one.
+
 `linker/` is the linker driver, a Rust port of `tools/mac_link.py` of mac-toolbox-rs (which
 also links from a source tree of the SDK and for A/UX). `patches/` holds the changes applied
 to copies of the SDK (`patches/clib`, none at present) and of LLVM's libunwind
@@ -124,7 +149,7 @@ to copies of the SDK (`patches/clib`, none at present) and of LLVM's libunwind
 ```bash
 sh scripts/fetch-sources.sh src
 sh scripts/build-llvm.sh src/llvm llvm-build llvm-install        # about an hour
-sh scripts/build-toolchain.sh --src src --llvm llvm-install --out toolchain
+sh scripts/build-toolchain.sh --src src --llvm llvm-install --out toolchain    # builds the agent too
 sh scripts/test-toolchain.sh toolchain test-work
 rustup toolchain link classic-mac "$PWD/toolchain"
 ```
@@ -135,7 +160,8 @@ the downloads and the rustup channel manifest from the result.
 ## Releasing
 
 Run the **Toolchain** workflow (Actions, "Run workflow") with **publish** ticked. It builds
-LLVM for each host (kept in the cache per LLVM commit), builds and tests the three toolchains,
+LLVM for each host (kept in the cache per LLVM commit), builds the host agent and then the
+three toolchains and tests them (the three hosts' agents must be the same file),
 creates the release `nightly-<date>` and updates the `dist` branch. To release newer sources,
 change the commits in `sources.env` first.
 

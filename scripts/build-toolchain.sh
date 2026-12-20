@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the classic Mac OS Rust toolchain for this machine.
 #
-#   build-toolchain.sh --src DIR --llvm DIR --out DIR [--work DIR]
+#   build-toolchain.sh --src DIR --llvm DIR --out DIR [--work DIR] [--agent FILE]
 #
 #   --src   the sources, as scripts/fetch-sources.sh leaves them (DIR/rust, DIR/libc, DIR/sdk,
 #           DIR/picolibc, DIR/llvm). The Rust checkout is changed: the libc fork is copied
@@ -9,6 +9,8 @@
 #   --llvm  the LLVM that scripts/build-llvm.sh installed
 #   --out   the toolchain: a complete rustc sysroot (see below). Replaced if it exists.
 #   --work  scratch folder (default: DIR/build beside the sources)
+#   --agent the host agent that scripts/build-agent.sh built; without it, it is built here first
+#           (from --llvm and DIR/sdk, in seconds, before the hours of the compiler)
 #
 # The result can be used as it is (`rustup toolchain link classic-mac OUT`); scripts/package.py
 # makes the downloads from it.
@@ -27,6 +29,8 @@
 #   lib/rustlib/<target>/lib/self-contained
 #                                 the C library, libunwind.a, the C headers and, on 68k, the
 #                                 start code
+#   share/classic-mac/agent.bin   the host agent (agent/), a Mac system extension: MacBinary,
+#                                 the same file for every host
 #   share/doc/classic-mac/        BUILD-INFO.txt and the licences
 #
 # Needs: python3, git, cmake's friends meson and ninja (the C library), curl (bootstrap
@@ -34,20 +38,23 @@
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-src= llvm= out= work=
+src= llvm= out= work= agent=
+usage="usage: $0 --src DIR --llvm DIR --out DIR [--work DIR] [--agent FILE]"
 while [ $# -gt 0 ]; do
     case $1 in
         --src) src=$2; shift 2 ;;
         --llvm) llvm=$2; shift 2 ;;
         --out) out=$2; shift 2 ;;
         --work) work=$2; shift 2 ;;
-        *) echo "usage: $0 --src DIR --llvm DIR --out DIR [--work DIR]" >&2; exit 2 ;;
+        --agent) agent=$2; shift 2 ;;
+        *) echo "$usage" >&2; exit 2 ;;
     esac
 done
-[ -n "$src" ] && [ -n "$llvm" ] && [ -n "$out" ] || { echo "usage: $0 --src DIR --llvm DIR --out DIR [--work DIR]" >&2; exit 2; }
+[ -n "$src" ] && [ -n "$llvm" ] && [ -n "$out" ] || { echo "$usage" >&2; exit 2; }
 abspath() { case $1 in /*) echo "$1" ;; *) echo "$(pwd)/$1" ;; esac; }
 src=$(cd "$src" && pwd); llvm=$(cd "$llvm" && pwd); out=$(abspath "$out")
 work=$(abspath "${work:-$src/build}")
+[ -z "$agent" ] || agent=$(abspath "$agent")
 
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) HOST=aarch64-apple-darwin; dylib=dylib ;;
@@ -73,6 +80,15 @@ for t in python3 git meson ninja patch; do
     command -v $t >/dev/null || { echo "no $t on the PATH" >&2; exit 1; }
 done
 mkdir -p "$work"
+
+# ---------------------------------------------------------------- 0. the host agent
+# A Mac program, built with the same clang and pef-ld as the C library (scripts/build-agent.sh).
+if [ -z "$agent" ]; then
+    say "host agent"
+    agent=$work/agent.bin
+    sh "$here/scripts/build-agent.sh" --llvm "$llvm" --sdk "$src/sdk" --out "$agent"
+fi
+python3 "$here/scripts/check-agent.py" "$agent" >/dev/null
 
 # ---------------------------------------------------------------- 1. the Rust sources
 # std's libc is the classic Mac OS fork. It goes inside the library folder: cargo hashes the
@@ -343,7 +359,10 @@ for t in $TARGETS; do
         -exec cp {} "$out/lib/rustlib/$t/lib/" \;
 done
 
-# ---------------------------------------------------------------- 6. notes and licences
+# ---------------------------------------------------------------- 6. the agent, notes and licences
+mkdir -p "$out/share/classic-mac"
+cp "$agent" "$out/share/classic-mac/agent.bin"
+echo "host agent: share/classic-mac/agent.bin, $(wc -c < "$agent" | tr -d ' ') bytes, sha256 $(sha256 "$agent")" >> "$info"
 cp "$info" "$out/share/doc/classic-mac/"
 lic=$out/share/doc/classic-mac/licenses
 mkdir -p "$lic"
@@ -384,6 +403,10 @@ lib/rustlib/*/lib/self-contained/libc.a and include/
     picolibc: picolibc-COPYING.picolibc
 lib/rustlib/*/lib/self-contained/libmacrt.a, libunwind.a
     compiler-rt builtins and libunwind: compiler-rt-LICENSE.TXT, libunwind-LICENSE.TXT
+share/classic-mac/agent.bin
+    The host agent, from this toolchain's repository: MIT or Apache-2.0
+    (rust-classic-mac-toolchain-LICENSE-*); its 68k code resource starts with the clang-retro
+    Mac SDK's start-coderes.S (clang-retro-mac-sdk-LICENSE)
 EOF
 
 # ---------------------------------------------------------------- 7. checks
@@ -392,6 +415,7 @@ for t in $TARGETS; do
     "$out/bin/rustc" --print target-libdir --target "$t" >/dev/null
     ls "$out/lib/rustlib/$t/lib"/libstd-*.rlib >/dev/null
 done
+python3 "$here/scripts/check-agent.py" "$out/share/classic-mac/agent.bin"
 # Nothing a program is built from may name a folder of this machine.
 python3 - "$out" "$HOST" "$src" "$work" "$llvm" "$here" "$HOME" <<'PY'
 import os, sys

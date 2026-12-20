@@ -7,16 +7,23 @@
 #   test-toolchain.sh +NAME WORK     NAME: a toolchain that rustup knows (cargo +NAME)
 #
 # Nothing is run on a Mac here: the check is that each program links and has the right shape
-# (a MacBinary file of type APPL, with a PEF container on PowerPC and a resource fork on 68k).
+# (a MacBinary file of type APPL, with a PEF container on PowerPC and a resource fork on 68k),
+# and that the toolchain holds the host agent (share/classic-mac/agent.bin, with its resources
+# INIT 128 and PPCA 128).
 set -eu
+here=$(cd "$(dirname "$0")" && pwd)
 tc=$1; work=$2
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
 case $tc in
-    +*) cargo() { command cargo "$tc" "$@"; } ;;
+    +*) cargo() { command cargo "$tc" "$@"; }
+        sysroot=$(rustc "$tc" --print sysroot) ;;
     *)  tc=$(cd "$tc" && pwd)
-        cargo() { RUSTC="$tc/bin/rustc" RUSTDOC="$tc/bin/rustdoc" "$tc/bin/cargo" "$@"; } ;;
+        cargo() { RUSTC="$tc/bin/rustc" RUSTDOC="$tc/bin/rustdoc" "$tc/bin/cargo" "$@"; }
+        sysroot=$tc ;;
 esac
+echo "== the host agent" >&2
+python3 "$here/check-agent.py" "$sysroot/share/classic-mac/agent.bin"
 rm -rf "$work/hello"
 mkdir -p "$work/hello/src"
 cd "$work/hello"

@@ -15,6 +15,10 @@
                                                `rustup toolchain link` (install.sh)
     DIST/<host>.json                           the version and each file's SHA-256
 
+The rustc component holds the toolchain's share/ folder, so the host agent
+(share/classic-mac/agent.bin, a Mac file that is the same for every host) comes with every
+install, by rustup or as one folder, at $(rustc --print sysroot)/share/classic-mac/agent.bin.
+
 `manifest` reads the <host>.json files of one or more hosts that were gathered in one DIST
 folder and writes what a rustup dist server holds:
 
@@ -23,7 +27,7 @@ folder and writes what a rustup dist server holds:
 
 with every download at URL/<file name>. The classic Mac OS targets' standard library is the
 same for every host (it is taken from the first host that has it, in the order x86_64 Linux,
-aarch64 Linux, macOS), so a release holds one copy.
+aarch64 Linux, macOS), so a release holds one copy. The hosts' agents must be the same file.
 """
 import argparse
 import hashlib
@@ -35,6 +39,8 @@ import sys
 import tarfile
 
 CLASSIC = ["powerpc-apple-macos9", "m68k-apple-macos"]
+# The host agent (agent/), in the rustc component with the rest of share/.
+AGENT = "share/classic-mac/agent.bin"
 HOST_ORDER = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
               "aarch64-apple-darwin", "x86_64-apple-darwin"]
 
@@ -119,6 +125,8 @@ def components(args):
     cargo_version = subprocess.run([os.path.join(tc, "bin", "cargo"), "-V"], check=True,
                                    capture_output=True, text=True).stdout.strip()
     cargo_version = cargo_version.removeprefix("cargo ")
+    if not os.path.isfile(os.path.join(tc, AGENT)):
+        sys.exit(f"{tc} has no {AGENT}: build-toolchain.sh puts it there (scripts/build-agent.sh)")
 
     lib = [f for f in os.listdir(os.path.join(tc, "lib")) if f != "rustlib"]
     rustc_files = ["bin/rustc", "bin/rustdoc"]
@@ -151,7 +159,8 @@ def components(args):
 
     with open(os.path.join(args.out, host + ".json"), "w") as f:
         json.dump({"host": host, "version": version, "cargo_version": cargo_version,
-                   "commit": fields.get("commit-hash", ""), "files": made}, f, indent=2)
+                   "commit": fields.get("commit-hash", ""), "files": made,
+                   "agent_sha256": sha256(os.path.join(tc, AGENT))}, f, indent=2)
         f.write("\n")
 
 
@@ -168,6 +177,11 @@ def manifest(args):
     if len(versions) != 1:
         sys.exit(f"the hosts' compilers differ: {sorted(versions)}")
     version = versions.pop()
+    # The agent is a Mac file: every host's build of it is the same.
+    agents = {hosts[h].get("agent_sha256") for h in order}
+    if len(agents) != 1 or None in agents:
+        sys.exit(f"the hosts' agents ({AGENT}) differ: " +
+                 ", ".join(f"{h} {hosts[h].get('agent_sha256')}" for h in order))
     base = args.base_url.rstrip("/")
 
     def entry(out, table, item):
