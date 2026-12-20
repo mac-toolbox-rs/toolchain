@@ -1,4 +1,10 @@
 //! The modem port, by polling the serial chip, and the protocol's frames.
+//!
+//! The functions that stay out of line in the PowerPC code have fixed names there
+//! (`export_name`, and `inline(never)` to keep it so): PowerPC traceback tables
+//! hold the function's name, and a mangled name holds the crate's hash, which changes with the
+//! rustc version. With fixed names agent.bin does not depend on the compiler's commit; build.sh
+//! stops when a mangled name gets into it.
 
 use core::ptr;
 
@@ -57,6 +63,7 @@ pub fn drain() {
     }
 }
 
+#[cfg_attr(target_arch = "powerpc", unsafe(export_name = "serial_put"), inline(never))]
 fn put(c: u8) {
     let give_up = ticks().wrapping_add(60);
     while read(CTL) & 0x04 == 0 && ticks() < give_up {}
@@ -64,6 +71,7 @@ fn put(c: u8) {
 }
 
 /// Gives the next byte, or None after `wait` ticks without one (0: no limit).
+#[cfg_attr(target_arch = "powerpc", unsafe(export_name = "serial_get"), inline(never))]
 fn get(wait: u32) -> Option<u8> {
     let give_up = ticks().wrapping_add(wait);
     loop {
@@ -77,6 +85,7 @@ fn get(wait: u32) -> Option<u8> {
 }
 
 /// Sends a frame whose payload is `head` and then `body`.
+#[cfg_attr(target_arch = "powerpc", unsafe(export_name = "serial_send"), inline(never))]
 pub fn send(kind: u8, head: &[u8], body: &[u8]) {
     let len = head.len() + body.len();
     let mut sum = kind.wrapping_add((len >> 8) as u8).wrapping_add(len as u8);
@@ -95,6 +104,7 @@ pub fn send(kind: u8, head: &[u8], body: &[u8]) {
 /// Receives a frame: its type and the length of its payload, or None (no frame in time, or a
 /// damaged one). Up to `buf.len()` bytes of the payload go to `buf`; the length given is of
 /// those. `wait` is for the frame's start, in ticks (0: no limit).
+#[cfg_attr(target_arch = "powerpc", unsafe(export_name = "serial_receive"), inline(never))]
 pub fn receive(buf: &mut [u8], wait: u32) -> Option<(u8, u16)> {
     loop {
         if get(wait)? != 0x01 {

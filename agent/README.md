@@ -49,9 +49,11 @@ and `pef-ld` and the SDK of `sources.env`, and checks it (`scripts/check-agent.p
 install and the one-folder download both have it, at
 `$(rustc +classic-mac --print sysroot)/share/classic-mac/agent.bin`. `scripts/package.py`
 refuses a toolchain without it and stops when two hosts' agents differ, and
-`scripts/test-toolchain.sh` checks the installed one. (The agent's PowerPC traceback tables name
-its functions, and those names hold the crate's hash, which depends on the rustc version: the
-hosts' files are the same because they build with the same compiler.)
+`scripts/test-toolchain.sh` checks the installed one. The file does not depend on the rustc
+commit either: the PowerPC traceback tables name the functions that stay out of line, which have
+fixed names (`src/serial.rs`), since a mangled name holds the crate's hash and that changes with
+the rustc version; `pack.py` stops when a mangled name gets into the file. Built with two
+different version strings (`RUSTC_FORCE_RUSTC_VERSION`), the file is the same.
 
 The extension is fat: the crate is compiled for both processors. The resource `INIT` 128 is
 the 68k half: the loader, the driver's header and the agent, which is all that a 68k Mac
