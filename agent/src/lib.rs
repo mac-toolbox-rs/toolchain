@@ -24,8 +24,9 @@
 //!   01 'R' type length(2 bytes, big-endian) payload sum
 //! ```
 //!
-//! where sum is the low byte of the sum of the type, the two length bytes and the payload. From
-//! the Mac:
+//! where sum is the low byte of the sum of the type, the two length bytes and the payload. A
+//! damaged frame, or one of a type that is not awaited, is dropped (not sent again). From the
+//! Mac:
 //!
 //! ```text
 //!   'H' version(1) code(1)              the agent was installed (at startup);
@@ -34,8 +35,9 @@
 //!                                       (a: the address of its image), 2
 //!                                       PowerPC (a, b: the code address and
 //!                                       the TOC of __crt_main). The host
-//!                                       answers 'l', or first 'w' ("wait
-//!                                       for me") and 'l' when it is ready.
+//!                                       answers 'l' within 60 ticks, or
+//!                                       first 'w' ("wait for me") and 'l'
+//!                                       when it is ready.
 //!                                       'l' with a first byte of 1 turns
 //!                                       the debugger stub on (stub.rs).
 //!   'O' bytes, 'E' bytes                standard output, standard error

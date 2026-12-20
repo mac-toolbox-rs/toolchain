@@ -1,7 +1,7 @@
 # The host agent
 
-A system extension for the Mac ("Rust Host Agent", a file of type `INIT`, about 9 KB: 6.2 KB of
-68k code, with the debugger stub, and a 2 KB PowerPC code fragment) through which a program
+A system extension for the Mac ("Rust Host Agent", a file of type `INIT`, about 8.4 KB: 5.7 KB
+of 68k code, with the debugger stub, and a 2 KB PowerPC code fragment) through which a program
 talks to a computer on the Mac's modem port: its standard output, error and input, its exit
 status, and where it was loaded, which a debugger on that computer needs. The agent holds the
 code; a program holds only the calls (the C library's `hostcon.c`, about 300 bytes), so a
@@ -33,9 +33,12 @@ are linked without `core`: what the agent uses of it is inlined, and anything el
 bounds check that might fail, formatting, `memcpy`) would be an undefined symbol, which stops
 the link. So the agent has no panic handler and no formatting, and allocates nothing. The 68k
 code resource has no A5 world: its code and data are one block, which the loader copies into
-the system heap, and the code reaches its data PC-relative (`-C code-model=small`, as clang's
-default; `start-coderes.S` relocates the remaining absolute addresses, such as calls), so its
-statics work as an application's. On PowerPC they are the fragment's data section. The 68k
+the system heap, and the code reaches its data, its functions and `driver.S` PC-relative (`-C
+code-model=small -C relocation-model=pic -Z direct-access-external-data=yes`: calls are `jsr
+(d16,pc)`, jump tables hold offsets, and there is no GOT; `driver.S` is written the same way, its
+table of exception handlers as offsets), so its statics work as an application's and the image
+has one absolute address for `start-coderes.S` to relocate, the start code's own jump to `main`.
+On PowerPC they are the fragment's data section. The 68k
 traps are `asm!` (`asm_experimental_arch`; build.sh sets `RUSTC_BOOTSTRAP`). The PowerPC half is
 compiled with `-Z function-sections=no`: one code csect, as clang makes it (a csect per function
 is aligned to 32 bytes).
@@ -71,15 +74,44 @@ with the toolchain call the agent.
 
 ## Sizes
 
-| | C (until 2026-12-20) | Rust |
-|---|---|---|
-| `INIT` 128 (68k) | 6512 bytes | 6188 bytes |
-| `PPCA` 128 (PowerPC) | 2100 bytes | 2068 bytes |
-| `agent.bin` | 9088 bytes | 8832 bytes |
+| | C (until 2026-12-20) | Rust, first port | Rust |
+|---|---|---|---|
+| `INIT` 128 (68k) | 6512 bytes | 6188 bytes | 5820 bytes |
+| `PPCA` 128 (PowerPC) | 2100 bytes | 2068 bytes | 2084 bytes |
+| `agent.bin` | 9088 bytes | 8832 bytes | 8448 bytes |
 
-68k: 4254 bytes of code (C: 4752), about 950 bytes of data and buffers as before, and a relocation
-table of 100 addresses (C: 56; each call is an absolute `jsr`, and `opt-level=z` makes more of
-them). With `opt-level=s` the agent was 6736 and 2372 bytes.
+The first port's 68k code made every call an absolute `jsr` (6 bytes, and an entry in the
+relocation table: 100 of them; C: 56). Built position-independent it has one relocation, and
+INIT 128 was 5640 bytes; the fixes after the review (below) brought it to 5820: the interrupt
+mask around the serial chip's set-up and the instruction-cache flush (88 bytes), and attach and
+frame handling that survive damaged input (92 bytes, and 48 in PowerPC, where fixed names had
+saved 32). With `opt-level=s` the first port was 6736 and 2372 bytes.
+
+### Fixed after the review (2026-12-20)
+
+All but the first two were in the C agent too.
+
+- Size: the 68k half is position-independent (above).
+- The file no longer depends on the rustc commit (fixed names in the traceback tables, above).
+- `serial::init` writes the serial chip's registers in pairs through WR0 (the register's number,
+  then its value), and the system's interrupt handler for the chip (the mouse on a Plus or SE,
+  AppleTalk on the printer port) writes channel A's WR0 too: between a pair it would set a
+  register of the modem port. On 68k the interrupts are masked around the pairs. PowerPC code
+  runs in user mode and cannot mask them; there the mouse is on ADB.
+- The debugger stub writes code as data (gdb's breakpoints with `M`, and its own `TRAP #15` for a
+  step over a trap). Before the program goes on it flushes the instruction cache:
+  `_FlushCodeCache` where it is implemented, else `_HWPriv`'s FlushInstructionCache, and nothing
+  on a 68000 or 68010 or a 64K ROM. On a 68040 that also writes back the data cache.
+- A stray `01` byte before a frame no longer loses the frame; a damaged frame (or one of another
+  type) in the 60 ticks the host has to answer attach no longer makes attach give up.
+- gdb's detach at the stop before `main` lets the program run on (it hung on the stub's
+  `TRAP #15`).
+- A second start of the stub without an exit in between (a program that attaches twice, or one
+  that ended without its exit call) no longer saves the stub's own handlers as the system's
+  vectors, and attach gives back the vectors a stub left on by the program before.
+- `agent_driver` is declared as the header's first word (it was a byte read as a word), `gestalt`
+  is an `unsafe fn`, and `get_mem_fragment` returns its 16-bit result sign-extended, as rustc's
+  m68k C convention expects (`signext i16` in the call).
 
 ## Tested (2026-12-20)
 
@@ -97,10 +129,26 @@ before `main`, the registers, memory read and written, a register written, a bre
 name, a step, a step over the `_Control` trap (which runs the whole call), a fault
 (`SIGILL` with the backtrace), kill, and detach at a breakpoint: as with the C agent.
 
+All of it was run again with the agent after the review's fixes (8448 bytes), with the same
+results, the load addresses aside (the agent's size changed); detach at the stop before `main`
+now lets the program run to its exit, on the Plus and on the Quadra 800. And a host that
+misbehaves on purpose (a slow answer, damaged and foreign frames, no answer, an answer 0.6 and
+1.6 s late, a modem port connected to nothing, all 256 byte values, 5000 bytes in one write,
+four threads writing at once, two or four programs in one boot), and gdb sessions with register
+and memory writes, ten steps, a read of unmapped memory and a 68000 address error, each run
+with this agent and the C one side by side on Mac OS 9 (PowerPC and 68k programs), the Quadra
+800 and the Plus: the same output, statuses and frames, but where the fixes change them: with a
+stray `01` before each input frame the C agent lost all 24 and this one none; with a damaged
+first answer to attach the C agent gave up and this one attached; a program that starts the
+stub twice and then exits finds the system's vector 4 again with this agent and the stub's with
+the C one. A Plus with no host at all (snow-harness): the program uses its console window, the
+screen the same as with the C agent.
+
 Not done: the toolchain ships the agent but not the host's side (the runner above is a
 prototype outside this repository); nothing was run on a real Mac (there the line is 57600
-bit/s, 8N1, and the frames have a checksum but are not sent again); the agent starts no program
-by itself (the runner puts it in Startup Items); the debugger stub is in the 68k half only (for
-PowerPC the runner uses QEMU's gdb server), and the host cannot interrupt a running program. A
-detach at the stop before `main` leaves the program at the stub's `TRAP #15` with the vectors
-given back, so it does not go on (as with the C agent).
+bit/s, 8N1, and the frames have a checksum but are not sent again), so the interrupt mask and the
+cache flush are checked only by reading the code (the emulators model neither the race nor the
+caches); the agent starts no program by itself (the runner puts it in Startup Items); the
+debugger stub is in the 68k half only (for PowerPC the runner uses QEMU's gdb server), and the
+host cannot interrupt a running program. In PowerPC code the serial chip's set-up is not
+protected from an interrupt (above).
