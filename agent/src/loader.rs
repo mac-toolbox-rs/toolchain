@@ -9,8 +9,8 @@ use crate::toolbox::{self as tb, Handle};
 unsafe extern "C" {
     /// The start of the image (start-coderes.S).
     static __start: u8;
-    /// The driver's header (driver.S).
-    static agent_driver: u8;
+    /// The driver's header (driver.S): its first word, the flags, and the rest after it.
+    static agent_driver: u16;
     /// The PowerPC agent_control's routine descriptor, or 0: driver.S calls it when it is set.
     static mut agent_native: u32;
     /// The Code Fragment Manager's GetMemFragment (driver.S).
@@ -84,7 +84,8 @@ fn load_native() {
         return;
     }
     // A 68k Mac can have a Code Fragment Manager too (CFM-68K).
-    if tb::gestalt(u32::from_be_bytes(*b"sysa")) != Some(2) {
+    // SAFETY: Gestalt is there where the Code Fragment Manager is (System 7 and later).
+    if unsafe { tb::gestalt(u32::from_be_bytes(*b"sysa")) } != Some(2) {
         return; // 2: PowerPC
     }
     let h: Handle = tb::get1_resource(u32::from_be_bytes(*b"PPCA"), 128);
@@ -153,7 +154,7 @@ fn install_driver() -> bool {
     if unit < 12 {
         return false;
     }
-    let driver = &raw const agent_driver;
+    let driver = (&raw const agent_driver).cast::<u8>();
     // SAFETY: the driver's header is in this block, which stays in the system heap.
     if unsafe { tb::drvr_install(driver, !unit) } != 0 {
         return false;
@@ -168,7 +169,7 @@ fn install_driver() -> bool {
         }
         let dce = *entry;
         *(dce as *mut *const u8) = driver; // dCtlDriver: a pointer (not dRAMBased)
-        *(dce.add(4) as *mut u16) = *(driver as *const u16); // dCtlFlags
+        *(dce.add(4) as *mut u16) = agent_driver; // dCtlFlags
     }
     true
 }

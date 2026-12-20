@@ -151,12 +151,15 @@ pub fn get_tool_trap_address(trap: u16) -> u32 {
     addr
 }
 
-/// _Gestalt (OS, 0xA1AD): the answer for a selector, or None. Only where Gestalt is there
-/// (System 6.0.4 and later).
-pub fn gestalt(selector: u32) -> Option<u32> {
+/// _Gestalt (OS, 0xA1AD): the answer for a selector, or None.
+///
+/// # Safety
+/// Gestalt must be there (System 6.0.4 and later): before, the trap is another one or none.
+pub unsafe fn gestalt(selector: u32) -> Option<u32> {
     let err: u32;
     let response: u32;
-    // SAFETY: the selector in d0; the error in d0 and the answer in a0.
+    // SAFETY: the caller made sure that the trap is Gestalt; the selector in d0, the error in d0
+    // and the answer in a0.
     unsafe {
         asm!(
             ".short 0xA1AD",

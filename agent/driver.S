@@ -57,7 +57,9 @@ done:	move.w	(6, %a0), %d1                ; ioTrap
 
 ; short get_mem_fragment(addr, length, name, flags, connection, main, error_name):
 ; the Code Fragment Manager's GetMemFragment, a Pascal function behind a
-; dispatch trap, for a C caller.
+; dispatch trap, for a C caller. The C convention (rustc's and clang's)
+; returns a short sign-extended to a long in d0: the caller may use all of
+; d0.
 	.globl	get_mem_fragment
 get_mem_fragment:
 	lea	(4, %sp), %a0
@@ -72,6 +74,7 @@ get_mem_fragment:
 	move.w	#3, -(%sp)                   ; the selector of GetMemFragment
 	.short	0xAA5A                       ; _CodeFragmentDispatch
 	move.w	(%sp)+, %d0
+	ext.l	%d0
 	rts
 
 ; ---- The debugger stub's exception handlers (src/stub.rs: stub_enter) ----
