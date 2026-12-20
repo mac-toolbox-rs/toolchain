@@ -295,7 +295,7 @@ pub unsafe extern "C" fn stub_enter(s: *mut Saved) {
                     *pc += 2;
                 }
                 if command == b'c' {
-                    return;
+                    break;
                 }
                 // The trap dispatcher forgets the trace bit, so a step at a trap word is a
                 // breakpoint after it. In ROM that cannot be written.
@@ -308,26 +308,29 @@ pub unsafe extern "C" fn stub_enter(s: *mut Saved) {
                         if unsafe { write_word(at, TRAP15) && read_word(at) == Some(TRAP15) } {
                             STEP_AT.set(at);
                             STEP_WORD.set(w);
-                            return;
+                            break;
                         }
                     }
                 }
                 *sr |= 0x8000;
                 STEP_LEVEL.set(((*sr >> 8) & 7) as u8);
-                return;
+                break;
             }
             b'k' => {
                 hooks(false);
                 ATTACHED.set(false);
                 *pc = stub_exit as *const () as usize as u32;
-                return;
+                break;
             }
             b'D' => {
                 reply(b"OK");
                 hooks(false);
-                return;
+                break;
             }
             _ => reply(b""),
         }
     }
+    // Before the program goes on: gdb's breakpoints (M) and the stub's own (a step over a trap)
+    // are written as data, and taken out the same way.
+    tb::flush_code_cache();
 }

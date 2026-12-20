@@ -151,6 +151,54 @@ pub fn get_tool_trap_address(trap: u16) -> u32 {
     addr
 }
 
+/// _GetOSTrapAddress (0xA346): where an Operating System trap's code is.
+pub fn get_os_trap_address(trap: u16) -> u32 {
+    let addr: u32;
+    // SAFETY: the trap number in d0, the address in a0; it is in every ROM since the Plus's.
+    unsafe {
+        asm!(
+            ".short 0xA346",
+            inout("d0") trap as u32 => _,
+            lateout("a0") addr,
+            lateout("d1") _, lateout("d2") _, lateout("a1") _,
+        );
+    }
+    addr
+}
+
+/// Makes the processor's instruction cache see code that was just written (a breakpoint): a
+/// 68020 or 68030 would run what its instruction cache holds, and a 68040 too what its data
+/// cache has not yet written back. _FlushCodeCache (0xA0BD, System 7) where it is implemented,
+/// else _HWPriv's FlushInstructionCache (0xA198, selector 1); on a Power Macintosh's emulator
+/// either also drops the code it has translated. Nothing on a 68000 or 68010, which have no
+/// cache, or on a 64K ROM.
+pub fn flush_code_cache() {
+    // SAFETY: ROM85 is a word of low memory on every Mac; CPUFlag a byte of it from the 128K
+    // ROM on (and ROM85's high bit says 64K ROM).
+    if unsafe { low::<i16>(ROM85) } < 0 || unsafe { low::<u8>(CPU_FLAG) } < 2 {
+        return;
+    }
+    let unimplemented = get_tool_trap_address(0xA89F);
+    if get_os_trap_address(0xA0BD) != unimplemented {
+        // SAFETY: _FlushCodeCache is implemented (above); it takes nothing.
+        unsafe {
+            asm!(
+                ".short 0xA0BD",
+                lateout("d0") _, lateout("d1") _, lateout("d2") _, lateout("a0") _, lateout("a1") _,
+            );
+        }
+    } else if get_os_trap_address(0xA198) != unimplemented {
+        // SAFETY: _HWPriv is implemented (above); selector 1 in d0, the result in d0.
+        unsafe {
+            asm!(
+                ".short 0xA198",
+                inout("d0") 1u32 => _,
+                lateout("d1") _, lateout("d2") _, lateout("a0") _, lateout("a1") _,
+            );
+        }
+    }
+}
+
 /// _Gestalt (OS, 0xA1AD): the answer for a selector, or None.
 ///
 /// # Safety

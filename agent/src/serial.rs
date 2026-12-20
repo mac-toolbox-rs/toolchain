@@ -39,6 +39,39 @@ fn write(reg: usize, value: u8) {
     unsafe { ptr::write_volatile((*(SCC_WR as *const *mut u8)).add(reg), value) }
 }
 
+/// Masks the interrupts (68k), and gives the status register to put back with [`unmask`]. A
+/// register of the chip is written in two steps, its number to WR0 and then its value; the
+/// system's interrupt handler for the chip (the mouse on a Macintosh Plus or SE, AppleTalk on the
+/// printer port) also writes channel A's WR0, to read RR3, and between the two steps it would
+/// take the number written here for its own and write a register of the modem port.
+#[cfg(target_arch = "m68k")]
+#[inline(always)]
+fn mask() -> u16 {
+    let sr: u16;
+    // SAFETY: the Mac runs in supervisor mode, where the status register may be read and set.
+    // move.w %sr, %d0 and ori.w #0x0700, %sr as words: LLVM's assembler has no ori to sr, and
+    // with no processor named it encodes move.w %sr, %d0 as move.w %d0, %d0.
+    unsafe { core::arch::asm!(".short 0x40C0", ".short 0x007C, 0x0700", out("d0") sr) };
+    sr
+}
+
+#[cfg(target_arch = "m68k")]
+#[inline(always)]
+fn unmask(sr: u16) {
+    // SAFETY: as for mask, with the status register that mask gave.
+    unsafe { core::arch::asm!("move.w {0}, %sr", in(reg_data) sr) };
+}
+
+// PowerPC code runs in user mode and cannot mask the interrupts. A Power Macintosh's mouse is on
+// ADB, so only AppleTalk on the printer port could get in between there.
+#[cfg(not(target_arch = "m68k"))]
+fn mask() -> u16 {
+    0
+}
+
+#[cfg(not(target_arch = "m68k"))]
+fn unmask(_: u16) {}
+
 /// Sets the port up. It leaves the interrupt registers as they are: on a Macintosh Plus the mouse
 /// comes in through them.
 pub fn init() {
@@ -50,10 +83,12 @@ pub fn init() {
         12, 0x00, 13, 0x00, // 57600 bit/s from 3.6864 MHz
         14, 0x01, // the generator on
     ];
+    let sr = mask();
     read(CTL); // the next write names a register
     for &r in &REGS {
         write(CTL, r);
     }
+    unmask(sr);
 }
 
 /// Drops what is left in the receiver (of an earlier program).
