@@ -1,5 +1,7 @@
 {
   "site": "https://mac-toolbox-rs.github.io/emulator/",
+  "repository": "mac-toolbox-rs/emulator",
+  "commit": "5649fccf34c548106cf056174cc7c659720107a1",
   "rom": {
     "id": "quadra-650",
     "prefix": "Quadra-650",

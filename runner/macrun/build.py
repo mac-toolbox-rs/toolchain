@@ -90,6 +90,7 @@ def command_for(job, manifest, tc, out, offline):
     root = manifest["root"]
     workspace = (root / manifest["workspace"].get("root", ".")).resolve()
     env = dict(tc.env)
+    env.update({k: str(v) for k, v in (manifest["workspace"].get("env") or {}).items()})
     env.update({k: str(v) for k, v in (b.get("env") or {}).items()})
     uses_std = b.get("std", True if "crate" in b else "std" in (b.get("features") or []))
     unwind = b.get("panic") == "unwind"
@@ -121,6 +122,8 @@ def command_for(job, manifest, tc, out, offline):
         env["CARGO_TARGET_DIR"] = str(target_dir)
         produced = target_dir / target / "release" / f"{name}.bin"
         cmd = tc.cargo + ["build", "--release", "--target", target] + flags + std_flags
+        if b.get("features"):
+            cmd += ["--features", ",".join(b["features"])]
         return cmd, crate, env, produced, target_dir / target / "release" / name
     pkg, example = b["package"], b["example"]
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR") or out / "target" / f"ws-{cpu}")
@@ -198,8 +201,12 @@ def cmd_build(argv):
         done = []
         for job in items:
             r = run_build(job, manifest, tc, out, logs, not a.online)
-            print(f"{'built ' if r['ok'] else 'FAILED'} {r['base']}-{r['cpu']} ({r['seconds']} s)"
-                  + ("" if r["ok"] else f": {r['error']}, {r['log']}"), file=sys.stderr, flush=True)
+            text = (f"{'built ' if r['ok'] else 'FAILED'} {r['base']}-{r['cpu']} ({r['seconds']} s)"
+                    + ("" if r["ok"] else f": {r['error']}, {r['log']}"))
+            if not r["ok"]:              # the compiler's last words, so that CI's log shows them
+                lines = Path(r["log"]).read_text(errors="replace").splitlines()
+                text += "\n" + "\n".join("    " + line for line in lines[-25:])
+            print(text, file=sys.stderr, flush=True)
             done.append(r)
         return done
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:

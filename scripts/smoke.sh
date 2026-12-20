@@ -12,6 +12,9 @@
 # CLASSIC_MAC_PROJECTS: the folder of the sibling repositories (default: this repository's parent).
 # The library (roms/, disks/) is its parent. Results go to target/smoke/ (OUT= names another).
 # MAC_RUN_WORK: the parent of the short work folder for QEMU's sockets (default /tmp).
+# SMOKE_HOST_PORTS: the UDP ports the network rows may bind on the host (default 7007,9000,47652;
+# 47652 is the std network tests' port). A row whose port is left out is skipped, and the run then
+# exits 3: that is not a pass.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 : "${CLASSIC_MAC_PROJECTS:=$(dirname "$here")}"
@@ -48,5 +51,5 @@ work=$(mktemp -d "${MAC_RUN_WORK:-/tmp}/mac-run.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 # shellcheck disable=SC2086
 python3 "$here/runner/mac-run" suite "$manifest" $programs $assets --library "$library" \
-    --machines "$machines" --jobs 2 --nice 15 --work "$work" \
+    --machines "$machines" --jobs 2 --nice 15 --work "$work" --host-ports "${SMOKE_HOST_PORTS:-7007,9000,47652}" \
     --out "$out/results" --junit "$out/results/junit.xml" --markdown "$out/results/summary.md" "$@"

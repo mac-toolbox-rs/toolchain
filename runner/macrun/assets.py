@@ -9,7 +9,10 @@ Disk/HASH.chunk. The disk is a flat HFS volume; a Quadra boots it from SCSI once
 a partition map with a SCSI driver, which comes from Infinite Mac's own (public)
 "Device Image Header (Apple SCSI 4.3 Driver).hda".
 
-Sources, in the order tried: --emulator-dir (a local checkout of the site: offline), else the site.
+Sources, in the order tried: --emulator-dir (a local checkout of the site: offline); else the site's
+repository at the commit the lock file names (raw.githubusercontent.com/mac-toolbox-rs/emulator/
+COMMIT/...: those files never change, so a later build of the site, which only ever serves its
+newest files, does not break the tests or their cached assets); else the site itself.
 Everything fetched is checked against assets.lock.json: a changed hosted disk fails with a clear
 message instead of being tested silently (`mac-run assets lock` rewrites the lock after review).
 """
@@ -26,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LOCK = HERE.parent / "assets.lock.json"
 SITE = "https://mac-toolbox-rs.github.io/emulator/"
+RAW = "https://raw.githubusercontent.com/{repository}/{commit}/"
 HEADER_NAME = "Device Image Header (Apple SCSI 4.3 Driver).hda"
 
 
@@ -70,15 +74,27 @@ def parse_manifest(text):
 
 
 class Source:
-    """Where the site's files come from: a local checkout (`root`) or the web (`url`, cached)."""
+    """Where the site's files come from: a local checkout (`root`) or the web (`url`, cached), where
+    the `pinned` addresses (the site's repository at a commit) are tried before the site."""
 
-    def __init__(self, root=None, url=None, cache=None):
+    def __init__(self, root=None, url=None, cache=None, pinned=()):
         self.root = Path(root) if root else None
         self.url = url
+        self.pinned = [p for p in pinned if p]
         self.cache = Path(cache) if cache else None
 
     def describe(self):
-        return str(self.root) if self.root else self.url
+        return str(self.root) if self.root else " or ".join(self.pinned + [self.url])
+
+    @classmethod
+    def for_lock(cls, url, cache, lock=None):
+        """The web source for a lock file: its pinned commit first (when the lock names one, and
+        `url` is the site the lock was made from), then `url`."""
+        lock = lock if lock is not None else load_lock()
+        pinned = []
+        if lock.get("commit") and lock.get("repository") and url.rstrip("/") == lock.get("site", SITE).rstrip("/"):
+            pinned.append(RAW.format(repository=lock["repository"], commit=lock["commit"]))
+        return cls(url=url, cache=cache, pinned=pinned)
 
     def path(self, rel):
         """A local file for a site path (downloaded into the cache when the source is the web)."""
@@ -91,8 +107,14 @@ class Source:
         if target.is_file():
             return target
         target.parent.mkdir(parents=True, exist_ok=True)
-        download(urllib.parse.urljoin(self.url, urllib.parse.quote(rel)), target)
-        return target
+        problems = []
+        for base in self.pinned + [self.url]:
+            try:
+                download(urllib.parse.urljoin(base, urllib.parse.quote(rel)), target)
+                return target
+            except AssetError as error:
+                problems.append(str(error))
+        raise AssetError("; ".join(problems))
 
     def text(self, rel):
         return self.path(rel).read_text(encoding="utf-8")
@@ -166,7 +188,8 @@ def fetch(source, cache, lock=None, header=None, check=True, log=print):
     lock = lock if lock is not None else load_lock()
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
-    facts = {"site": lock.get("site", SITE), "rom": {}, "header": {}, "disks": {}}
+    facts = {"site": lock.get("site", SITE), "repository": lock.get("repository"),
+             "commit": checkout_commit(source.root) or lock.get("commit"), "rom": {}, "header": {}, "disks": {}}
     problems = []
 
     rom_entry = lock["rom"]
@@ -247,7 +270,9 @@ def find_header(source, entry, cache, given=None):
     if cached.is_file() and sha256_file(cached) == want:
         return cached
     if source.url:
-        for url in (urllib.parse.urljoin(source.url, entry["site_path"]), entry["url"]):
+        sites = [urllib.parse.urljoin(base, urllib.parse.quote(entry["site_path"]))
+                 for base in source.pinned + [source.url]]
+        for url in sites + [entry["url"]]:
             try:
                 download(url, cached)
             except AssetError:
@@ -258,6 +283,21 @@ def find_header(source, entry, cache, given=None):
         return Path(given)
     raise AssetError("no SCSI driver header with the locked sha256 (give --header, or --emulator-dir "
                      "beside an infinite-mac checkout, or fetch from the site)")
+
+
+def checkout_commit(root):
+    """The commit of a local checkout of the site, when it is clean (for `assets lock`)."""
+    if not root:
+        return None
+    import subprocess
+    try:
+        head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
+        dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True)
+    except OSError:
+        return None
+    if head.returncode or dirty.returncode or dirty.stdout.strip():
+        return None
+    return head.stdout.strip()
 
 
 def write_lock(facts, path=LOCK):

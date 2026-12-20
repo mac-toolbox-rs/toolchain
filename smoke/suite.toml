@@ -39,10 +39,11 @@ machines = ["q800", "os9-ppc"]
 
 [[program]]
 name = "quiet"
-note = "no output at all: the marker is only leaked"
+note = "no output at all, and the marker it leaks in a heap block turns up in RAM while it sleeps"
 build = { crate = "programs/quiet" }
 machines = ["q800", "os9-ppc"]
 expect = ['\A\Z']
+marker = "std-libc quiet 42"
 
 [[program]]
 name = "hostio"
@@ -57,18 +58,18 @@ expect_status = 4
 [[program]]
 name = "process"
 build = { crate = "programs/process" }
-expect = ['^std-libc process: (\d+)/\1 ok$']
+expect = ['^std-libc process: 4/4 ok$']
 expect_status = 3
 
 [[program]]
 name = "envargs"
 build = { crate = "programs/envargs" }
-expect = ['^std-libc env: (\d+)/\1 ok$']
+expect = ['^std-libc env: 9/9 ok$']
 
 [[program]]
 name = "smoke"
 build = { crate = "programs/smoke" }
-expect = ['^std-libc smoke: (\d+)/\1 ok$']
+expect = ['^std-libc smoke: 10/10 ok$']
 
 # --- panics ------------------------------------------------------------------------------------
 
@@ -96,7 +97,7 @@ marker = "std-libc panic 42"
 name = "threads"
 note = "PowerPC: Multiprocessing Services tasks; 68k: the Thread Manager"
 build = { crate = "programs/threads" }
-expect = ['^std-libc threads: (\d+)/\1 ok$']
+expect = ['^std-libc threads: 9/9 ok$']
 
 [[program]]
 name = "tlsmany"
@@ -108,7 +109,16 @@ name = "mpcore"
 note = "preemptive threads: Mac OS 9 only"
 build = { crate = "programs/mpcore" }
 machines = ["os9-ppc"]
-expect = ['^std-mp core: MP (\d+)/\1 ok$']
+expect = ['^std-mp core: MP 13/13 ok$']
+timeout = 90
+
+[[program]]
+name = "mpcore"
+variant = "coop"
+note = "the same checks on the Thread Manager's cooperative threads (the feature coop asks for them at link time)"
+build = { crate = "programs/mpcore", features = ["coop"] }
+machines = ["os9-ppc"]
+expect = ['^std-mp core: COOP 12/12 ok$']
 timeout = 90
 
 # --- files -------------------------------------------------------------------------------------
@@ -117,19 +127,19 @@ timeout = 90
 name = "fstest"
 note = "q800: the boot volume; os9: the runner's std-test volume"
 build = { crate = "programs/fstest" }
-expect = ['^std-libc fs: (\d+)/\1 ok$']
+expect = ['^std-libc fs: 15/15 ok$']
 
 # --- memory ------------------------------------------------------------------------------------
 
 [[program]]
 name = "alloc"
 build = { crate = "programs/alloc" }
-expect = ['^std-libc alloc: (\d+)/\1 ok$']
+expect = ['^std-libc alloc: 5/5 ok$']
 
 [[program]]
 name = "mem"
 build = { crate = "programs/mem" }
-expect = ['^std-libc mem: (\d+)/\1 ok$']
+expect = ['^std-libc mem: 4/4 ok$']
 timeout = 90
 
 [[program]]
@@ -159,11 +169,13 @@ reject = []
 name = "overflow"
 build = { crate = "programs/overflow", env = { MAC_STACK = "16384" } }
 expect = ['^std-libc overflow: main caught ok$']
+expect_stderr = ['^stack overflow: fewer than \d+ bytes left \(stack of \d+ bytes, main thread\)$']
 
 [[program]]
 name = "ovfthread"
 build = { crate = "programs/ovfthread" }
 expect = ['^std-libc overflow: thread caught ok$']
+expect_stderr = ['^stack overflow: fewer than \d+ bytes left \(stack of \d+ bytes, a thread\)$']
 [program.on.os9-ppc]
 # Measured 2026-12-20 with the live trees: system error 7 as the thread starts, with or without the
 # agent, in the unmodified program too (a regression of the PowerPC thread stack check, not of the
@@ -174,11 +186,13 @@ allow_failure = true
 name = "bigframe"
 build = { crate = "programs/bigframe" }
 expect = ['^std-libc bigframe: caught ok$']
+expect_stderr = ['^stack overflow: the stack pointer is below the stack \(stack of \d+ bytes, main thread\)$']
 
 [[program]]
 name = "oom"
 build = { crate = "programs/oom" }
 expect = ['^std-libc oom: aborted ok$']
+expect_stderr = ['^memory allocation of 1073741824 bytes \(aligned to 1 byte\) failed$']
 
 [[program]]
 name = "hello160"
@@ -212,7 +226,7 @@ machines = ["os9-ppc", "os9-68k"]
 net = true
 udp = [47652]
 net_expect = ["tcp:47652", "udp:47652"]
-expect = ['^std-libc net: (\d+)/\1 ok$']
+expect = ['^std-libc net: 3/3 ok$']
 tags = ["net"]
 
 [[program]]
@@ -222,7 +236,7 @@ build = { crate = "programs/mpio" }
 machines = ["os9-ppc"]
 net = true
 udp = [47652]
-expect = ['^std-mp io: (\d+)/\1 ok$']
+expect = ['^std-mp io: ([1-9]\d*)/\1 ok$']
 timeout = 90
 tags = ["net"]
 
@@ -270,6 +284,28 @@ expect = ['^std-test externc: unwound to the boundary, aborted 42$']
 # returns in a panic=unwind program, so abort() ends with _exit(1); see the report.
 expect_status = "nonzero"
 reject = []
+tags = ["local-only"]
+
+[[program]]
+name = "hello"
+variant = "unwind"
+note = "the plainest program, with std built for panic=unwind"
+build = { crate = "programs/hello" }
+panic = "unwind"
+machines = ["q800", "os9-ppc"]
+expect = ['^std-libc hello 42$']
+tags = ["local-only"]
+
+[[program]]
+name = "unw-externc"
+variant = "abort"
+note = "control: built with panic=abort, the panic aborts where it is raised and never reaches the boundary"
+build = { crate = "programs/unwind", bin = "unw-externc", env = { CARGO_PROFILE_RELEASE_PANIC = "abort" } }
+machines = ["q800", "os9-ppc"]
+# Its SIGABRT handler says where the abort came and ends with _exit(1).
+expect = ['^SIGABRT at stage 1, hook calls 1, cannot-unwind 0, dropped 0$']
+expect_status = 1
+reject = ['unwound to the boundary']
 tags = ["local-only"]
 
 [[program]]

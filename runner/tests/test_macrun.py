@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from macrun import agent, assets, disk, manifest, nethost, program, report  # noqa: E402
 from macrun.qemu import QemuError, text_keys  # noqa: E402
+from macrun import build, run, suite  # noqa: E402
 from macrun.run import Result, Spec, agent_verdict  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -232,6 +233,106 @@ class Reports(unittest.TestCase):
         md = report.markdown(results, "smoke")
         self.assertIn("FAIL", md)
         self.assertIn("a", md)
+
+    def test_expected_failure_that_passed_and_flaky(self):
+        xpass = Result("x", "q800", "PASS", allowed=True)
+        flaky = Result("f", "q800", "PASS", flaky=True, earlier=["NOSTART"])
+        self.assertEqual(report.label(xpass), "PASS (expected to fail)")
+        self.assertEqual(report.label(flaky), "PASS (flaky)")
+        self.assertEqual(report.counts([xpass, flaky, Result("a", "q800", "FAIL", allowed=True)]),
+                         {"PASS (expected to fail)": 1, "PASS": 1, "FAIL (allowed)": 1})
+        md = report.markdown([Result("p", "q800", "PASS"), xpass], "t")
+        self.assertLess(md.index("| x |"), md.index("| p |"))      # listed before the plain passes
+
+
+class Alerts(unittest.TestCase):
+    """The Process Manager's alert, as found in guest RAM (texts seen on the q800 and Mac OS 9)."""
+
+    def find(self, raw):
+        text = run.printable_around(raw, raw.index(b"unexpectedly"), 160)
+        found = run.ALERT_SHOWN.search(text)
+        return found.group(0) if found else None
+
+    def test_shown_alerts(self):
+        q800 = b"\x009@UThe application \xd2unknown\xd3 has unexpectedly quit, because an error of type 3 occurred.\x00"
+        self.assertEqual(self.find(q800), "The application \u201cunknown\u201d has unexpectedly quit, because an "
+                                          "error of type 3 occurred.")
+        os9 = b"\x01\xa8The application \xd2x\xd3 has unexpectedly quit, because an error of type 32,343 occurred."
+        self.assertTrue(run.SMOKE_ALERT.search(self.find(os9)))
+
+    def test_templates_are_not_alerts(self):
+        for raw in (b"/The application \xd2^2\xd3 has unexpectedly quit, ^1.",
+                    b'The application "Finder" has unexpectedly quit.',
+                    b"OffoThe application \xd2^1\xd3 has unexpectedly quit, possibly because the server"):
+            self.assertIsNone(self.find(raw), raw)
+
+
+class Assets(unittest.TestCase):
+    def serve(self, folder):
+        import functools
+        import http.server
+        import threading
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+        handler.log_message = lambda *a: None
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}/"
+
+    def test_pinned_commit_first_then_the_site(self):
+        pinned, site = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (pinned / "Disk").mkdir()
+        (site / "Disk").mkdir()
+        (pinned / "Disk/a.chunk").write_bytes(b"old")        # the site was rebuilt: a changed file
+        (site / "Disk/a.chunk").write_bytes(b"new")
+        (site / "Disk/b.chunk").write_bytes(b"only on the site")
+        source = assets.Source(url=self.serve(site), cache=tempfile.mkdtemp(), pinned=[self.serve(pinned)])
+        self.assertEqual(source.path("Disk/a.chunk").read_bytes(), b"old")
+        self.assertEqual(source.path("Disk/b.chunk").read_bytes(), b"only on the site")
+        with self.assertRaises(assets.AssetError):
+            source.path("Disk/c.chunk")
+
+    def test_for_lock(self):
+        lock = {"site": assets.SITE, "repository": "mac-toolbox-rs/emulator", "commit": "abc"}
+        self.assertEqual(assets.Source.for_lock(assets.SITE, "/tmp/c", lock).pinned,
+                         ["https://raw.githubusercontent.com/mac-toolbox-rs/emulator/abc/"])
+        self.assertEqual(assets.Source.for_lock("http://127.0.0.1:1/", "/tmp/c", lock).pinned, [])
+        self.assertTrue(assets.load_lock().get("commit"))
+
+
+class Builds(unittest.TestCase):
+    def test_workspace_env_and_crate_features(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "m.toml").write_text(
+            '[workspace]\nenv = { MAC_TOOLBOX_SMOKE = "1" }\n'
+            '[[program]]\nname = "e"\nbuild = { package = "p", example = "e", env = { X = "2" } }\n'
+            '[[program]]\nname = "c"\nbuild = { crate = "c", features = ["coop"] }\n')
+        (folder / "c").mkdir()
+        (folder / "c/Cargo.toml").write_text('[package]\nname = "c"\n')
+        m = manifest.load(folder / "m.toml")
+        tc = build.Toolchain("+x")
+        jobs = {job[0]: job for job in build.plan(m, ["q800"])}
+        cmd, _, env, _, _ = build.command_for(jobs["e"], m, tc, folder / "out", True)
+        self.assertEqual((env["MAC_TOOLBOX_SMOKE"], env["X"]), ("1", "2"))
+        cmd, _, env, _, _ = build.command_for(jobs["c"], m, tc, folder / "out", True)
+        self.assertEqual(cmd[-2:], ["--features", "coop"])
+
+
+class Suites(unittest.TestCase):
+    def test_rows_skipped_for_a_host_port_make_exit_3(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "m.toml").write_text('[[program]]\nname = "n"\nbuild = { crate = "n" }\nmachines = ["q800"]\n'
+                                        'udp = [47652]\n')
+        from macrun.cli import common
+
+        def sessions(opts, wanted, work):
+            return {m: object() for m in wanted}
+        argv = [str(folder / "m.toml"), "--programs", str(folder), "--machines", "q800", "--out", str(folder / "o"),
+                "--work", str(folder / "w")]
+        self.assertEqual(suite.cmd_suite(argv, common, sessions, lambda a: folder / "w"), 3)
+        self.assertEqual(suite.cmd_suite(argv + ["--allow-skip"], common, sessions, lambda a: folder / "w"), 0)
+        self.assertEqual(json.loads((folder / "o/results.json").read_text())["results"][0]["verdict"], "SKIP")
 
 
 if __name__ == "__main__":

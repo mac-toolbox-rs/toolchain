@@ -19,7 +19,7 @@ from pathlib import Path
 CPU = {"q800": "68k", "os9-ppc": "ppc", "os9-68k": "68k"}
 TARGET = {"68k": "m68k-apple-macos", "ppc": "powerpc-apple-macos9"}
 RUN_FIELDS = ("judge", "expect", "expect_stderr", "reject", "expect_status", "stdin", "input", "result_file",
-              "result_expect", "marker", "agent", "net", "udp", "net_expect", "data_files", "boot_timeout",
+              "result_expect", "marker", "expect_panic", "agent", "net", "udp", "net_expect", "data_files", "boot_timeout",
               "start_timeout", "timeout", "settle")
 FIELDS = set(RUN_FIELDS) | {"name", "variant", "build", "machines", "allow_failure", "flaky", "tags", "on",
                             "bin", "note", "panic", "lto_68k", "skip"}

@@ -38,6 +38,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -51,6 +53,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Toolchain from a Toolchain run
         if: github.event_name == 'workflow_run' || inputs.toolchain-run != ''
         uses: actions/download-artifact@v4
@@ -75,6 +79,12 @@ jobs:
         with:
           name: smoke-programs
           path: programs/*.bin
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-build-logs
+          path: programs/build-logs
+          if-no-files-found: ignore
 
   run:
     needs: build
@@ -84,6 +94,7 @@ jobs:
       programs-artifact: smoke-programs
       machines: ${{ inputs.machines || 'q800,os9-ppc,os9-68k' }}
       runner-ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      caller-ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       os9: ${{ vars.SMOKE_OS9 }}
       name: std
 
@@ -97,6 +108,7 @@ jobs:
       machines: q800
       shards: 1
       runner-ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      caller-ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       qemu: apt
       informational: true
       name: std-apt-qemu

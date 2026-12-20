@@ -6,10 +6,24 @@ from pathlib import Path
 FAILING = ("FAIL", "TIMEOUT", "NOSTART", "INFRA")
 
 
+def label(r):
+    """The verdict with its qualifiers: (allowed) for an allowed failure, (expected to fail) for a
+    row with allow_failure that passed (its allow_failure may be stale), (flaky) for a pass on a
+    retry after a failure that was not the infrastructure's."""
+    text = r.verdict
+    if r.allowed and r.verdict in FAILING:
+        text += " (allowed)"
+    elif r.allowed and r.verdict == "PASS":
+        text += " (expected to fail)"
+    if r.flaky:
+        text += " (flaky)"
+    return text
+
+
 def counts(results):
     c = {}
     for r in results:
-        key = r.verdict + (" (allowed)" if r.allowed and r.verdict in FAILING else "")
+        key = label(r).replace(" (flaky)", "")
         c[key] = c.get(key, 0) + 1
     return c
 
@@ -46,8 +60,13 @@ def markdown(results, title, wall=None):
              + (f"; wall {wall:.0f} s" if wall else ""), "",
              "| Row | Machine | Verdict | Time (s) | Detail |", "|---|---|---|---|---|"]
     order = {"FAIL": 0, "TIMEOUT": 0, "NOSTART": 0, "INFRA": 1, "PASS": 3, "SKIP": 4}
-    for r in sorted(results, key=lambda r: (order.get(r.verdict, 2) + (2 if r.allowed else 0), r.name)):
-        verdict = r.verdict + (" (allowed)" if r.allowed and r.verdict in FAILING else "") + (" (flaky)" if r.flaky else "")
+
+    def rank(r):
+        if r.verdict == "PASS" and (r.allowed or r.flaky):
+            return 2                 # worth a look: a stale allow_failure, or a retry
+        return order.get(r.verdict, 2) + (2 if r.allowed else 0)
+    for r in sorted(results, key=lambda r: (rank(r), r.name)):
+        verdict = label(r)
         detail = r.detail.replace("|", "\\|").replace("\n", " ")[:160]
         lines.append(f"| {r.name} | {r.machine} | {verdict} | {r.wall} | {detail} |")
     return "\n".join(lines) + "\n"

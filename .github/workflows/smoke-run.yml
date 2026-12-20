@@ -38,6 +38,10 @@ on:
         description: The commit of mac-toolbox-rs/toolchain whose runner/ runs the manifest
         type: string
         default: main
+      caller-ref:
+        description: The caller's commit to take the manifest from (default github.sha; a workflow_run caller passes the run's head_sha)
+        type: string
+        default: ''
       qemu:
         description: "source: QEMU from runner/qemu.lock, built once and cached; apt: Ubuntu's"
         type: string
@@ -97,6 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.caller-ref || github.sha }}
           path: caller
       - uses: actions/checkout@v4
         with:
@@ -115,28 +120,43 @@ jobs:
               libpixman-1-dev libslirp-dev libfdt-dev zlib1g-dev
           fi
 
+      # restore and save apart (not actions/cache), so that what was built or fetched is kept even
+      # when the run fails: a red run does not rebuild QEMU and refetch the disks every time.
       - name: QEMU cache
         if: inputs.qemu != 'apt'
         id: qemu-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/qemu
           key: qemu-${{ runner.os }}-${{ hashFiles('toolchain/runner/qemu.lock', 'toolchain/scripts/build-qemu.sh') }}
       - name: QEMU (from source)
         if: inputs.qemu != 'apt' && steps.qemu-cache.outputs.cache-hit != 'true'
         run: toolchain/scripts/build-qemu.sh "$HOME/qemu"
+      - name: Save QEMU
+        if: inputs.qemu != 'apt' && steps.qemu-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/qemu
+          key: ${{ steps.qemu-cache.outputs.cache-primary-key }}
       - name: QEMU on the path
         run: |
           if [ "${{ inputs.qemu }}" != apt ]; then echo "$HOME/qemu/bin" >> "$GITHUB_PATH"; fi
       - run: qemu-system-m68k --version && qemu-system-ppc --version
 
       - name: ROM and disks cache
-        uses: actions/cache@v4
+        id: assets-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/mac-run
           key: mac-run-assets-${{ hashFiles('toolchain/runner/assets.lock.json') }}
-      - name: ROM and disks (from the emulator site, checked against the lock file)
+      - name: ROM and disks (the emulator site's files at the locked commit, checked against the lock file)
         run: python3 toolchain/runner/mac-run assets fetch
+      - name: Save the ROM and disks
+        if: steps.assets-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/mac-run
+          key: ${{ steps.assets-cache.outputs.cache-primary-key }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -156,7 +176,7 @@ jobs:
             --machines "${{ needs.plan.outputs.machines }}" \
             --exclude-tags "${{ inputs.exclude-tags }}" \
             --shard "${{ matrix.shard }}/${{ inputs.shards }}" --jobs "${{ inputs.jobs }}" \
-            --out results --junit results/junit.xml --markdown results/summary.md \
+            --out results --junit results/junit.xml \
             --title "${{ inputs.name }} ${{ matrix.shard }}/${{ inputs.shards }}" \
             --work "$RUNNER_TEMP/w" --time-scale "${{ inputs.time-scale }}"
 

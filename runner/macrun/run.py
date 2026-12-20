@@ -4,7 +4,10 @@ Judges:
   agent   the host agent reports the program's start ('L'), output and exit status ('X'):
           PASS when the status is the expected one and the output regexes hold.
   quit    no agent (programs without std): low memory shows the program's name in CurApName
-          (0x910), then the Finder's again with DSErrCode (0xAF0) 0. Optional result file.
+          (0x910), then the Finder's again with DSErrCode (0xAF0) 0, every `input` step was sent
+          while the program still ran, and guest RAM holds no "... has unexpectedly quit" alert.
+          A smoke build's panic handler stores 32343 in DSErrCode (mac-toolbox-rs, built with
+          MAC_TOOLBOX_SMOKE): a FAIL, or what `expect_panic` rows want. Optional result file.
   marker  a text the program builds at run time turns up in guest RAM (run-std-test.py's
           contract); optional result file. For rows where the agent must not be used (serial
           programs, the console window).
@@ -28,6 +31,9 @@ from .qemu import Qemu, QemuError
 
 LOWMEM_BASE, LOWMEM_SIZE = 0x900, 0x200
 CURAPNAME, DSERRCODE = 0x910 - LOWMEM_BASE, 0xAF0 - LOWMEM_BASE
+# What the panic handler of a mac-toolbox-rs program built with MAC_TOOLBOX_SMOKE stores in DSErrCode
+# before it quits (mac_toolbox_base::processes::SMOKE_PANIC_DSERRCODE, 0x7E57).
+SMOKE_PANIC = 0x7E57
 
 
 @dataclasses.dataclass
@@ -45,6 +51,7 @@ class Spec:
     result_file: str = None
     result_expect: list = dataclasses.field(default_factory=list)
     marker: str = None
+    expect_panic: bool = False       # quit judge: the program must end in its (smoke build's) panic handler
     agent: bool = None               # default: True for the agent judge
     net: bool = False
     net_expect: list = dataclasses.field(default_factory=list)
@@ -70,6 +77,7 @@ class Result:
     boot: float = None               # seconds from QEMU's start to the program's start
     run: float = None                # seconds from the program's start to its end
     attempts: int = 1
+    earlier: list = dataclasses.field(default_factory=list)   # the verdicts of the attempts before
     flaky: bool = False
     allowed: bool = False
     out: str = ""
@@ -119,12 +127,16 @@ class Inputs:
     def __init__(self, qemu, steps, log, output=lambda: ""):
         self.qemu, self.steps, self.log, self.output = qemu, steps, log, output
         self.stop = threading.Event()
+        self.sent = set()            # the indexes of the steps sent at least once
+
+    def unsent(self):
+        return [i for i in range(len(self.steps)) if i not in self.sent]
 
     def begin(self):
-        for step in self.steps:
-            threading.Thread(target=self.one, args=(step,), daemon=True).start()
+        for index, step in enumerate(self.steps):
+            threading.Thread(target=self.one, args=(index, step), daemon=True).start()
 
-    def one(self, step):
+    def one(self, index, step):
         if step.get("after"):
             pattern = re.compile(step["after"], re.M)
             while not pattern.search(self.output()):
@@ -149,9 +161,50 @@ class Inputs:
             except QemuError as error:
                 self.log(f"input failed: {error}")
                 return
+            self.sent.add(index)
             every = step.get("every")
             if not every or self.stop.wait(float(every)):
                 return
+
+
+ALERT_TEXT = b"unexpectedly quit"
+# The alert as shown: the application's name in curly quotes (Mac Roman 0xD2, 0xD3). The templates
+# that are always in RAM have ^0/^1/^2 in its place, or straight quotes (Mac OS 9's strings).
+ALERT_SHOWN = re.compile("(?:The application )?\u201c[^\u201d^]{1,40}\u201d has unexpectedly quit[^.]*\\.?")
+SMOKE_ALERT = re.compile(r"error of type 32,?343\b")
+
+
+def printable_around(blob, at, width):
+    """The run of printable Mac Roman text in `blob` around offset `at`."""
+    ok = lambda b: 32 <= b < 127 or b >= 0xA0 or b in (0xD2, 0xD3, 0xD4, 0xD5)
+    start = at
+    while start > 0 and at - start < width and ok(blob[start - 1]):
+        start -= 1
+    end = at
+    while end < len(blob) and end - at < width and ok(blob[end]):
+        end += 1
+    return blob[start:end].decode("mac_roman", "replace")
+
+
+def system_alerts(qemu, machine, run_dir):
+    """The texts around "unexpectedly quit" in guest RAM: the Process Manager's alert after a
+    program died of a system error ('The application "x" has unexpectedly quit, because an error
+    of type 3 occurred.'), which leaves DSErrCode 0 on System 7.5.3 and on Mac OS 9 PowerPC."""
+    dump = run_dir / "alert-ram.bin"
+    try:
+        qemu.ram_dump(machine.ram_mb << 20, dump)
+        hits = find_in_file(dump, ALERT_TEXT)
+        texts = []
+        with open(dump, "rb") as handle:
+            for at in hits:
+                handle.seek(max(0, at - 160))
+                blob = handle.read(320)
+                shown = ALERT_SHOWN.search(printable_around(blob, min(at, 160), 160))
+                if shown and shown.group(0) not in texts:
+                    texts.append(shown.group(0))
+        return texts
+    finally:
+        dump.unlink(missing_ok=True)
 
 
 def check_marker_contract(program, marker):
@@ -217,7 +270,7 @@ def execute(spec, machine, opts, run_dir):
             link = agentmod.Link(sock)
         inputs = Inputs(qemu, spec.input, log)
         verdict, detail = judge_loop(spec, machine, qemu, link, inputs, log, res, marker, mac_name,
-                                     boot_timeout, start_timeout, timeout, run_dir)
+                                     boot_timeout, start_timeout, timeout, run_dir, scale)
         if verdict in ("PASS",) and spec.judge == "marker" and spec.settle:
             time.sleep(spec.settle)
         keep_shot = verdict != "PASS" or getattr(opts, "screenshots", False)
@@ -279,7 +332,7 @@ def execute(spec, machine, opts, run_dir):
 
 
 def judge_loop(spec, machine, qemu, link, inputs, log, res, marker, mac_name,
-               boot_timeout, start_timeout, timeout, run_dir):
+               boot_timeout, start_timeout, timeout, run_dir, scale=1.0):
     t0 = qemu.started
     out, err = bytearray(), bytearray()
     inputs.output = lambda: norm(bytes(out))
@@ -291,6 +344,40 @@ def judge_loop(spec, machine, qemu, link, inputs, log, res, marker, mac_name,
     next_lowmem = next_ram = 0.0
     poll_ram = 2.0 if machine.ram_mb <= 128 else 4.0
     need_lowmem = spec.judge in ("quit", "marker") or not link
+    gone_after = 2.0 * scale         # the program's name unseen this long (Finder current): it ended
+    marker_hits = None               # the agent judge's marker, once found
+    next_alert = 0.0                 # the next look for an alert while the program is not seen
+
+    def ram_search():
+        dump = run_dir / "ram.bin"
+        try:
+            qemu.ram_dump(machine.ram_mb << 20, dump)
+            return find_in_file(dump, marker)
+        finally:
+            dump.unlink(missing_ok=True)
+    panicked = False                 # DSErrCode showed the smoke build's panic code
+
+    def alerts():
+        """The Process Manager's "unexpectedly quit" alerts in RAM (logged); the smoke build's own
+        panic alert is left out when the row expects that panic."""
+        nonlocal panicked
+        try:
+            found = system_alerts(qemu, machine, run_dir)
+        except QemuError as error:
+            log(f"no RAM for the alert check: {error}")
+            return []
+        for text in found:
+            log(f"alert in RAM: {text!r}")
+        if spec.expect_panic and any(SMOKE_ALERT.search(t) for t in found):
+            panicked = True
+            found = [t for t in found if not SMOKE_ALERT.search(t)]
+        return found
+
+    def said(shown):
+        """A FAIL's detail for the alerts found."""
+        if any(SMOKE_ALERT.search(t) for t in shown):
+            return f"the program panicked (the system says: {shown[0]})"
+        return f"a system error: {shown[0]}"
 
     def start_program(now):
         nonlocal started
@@ -314,11 +401,37 @@ def judge_loop(spec, machine, qemu, link, inputs, log, res, marker, mac_name,
             if ready is None and now - t0 > boot_timeout:
                 what = "the host agent never said hello" if link else "the Finder never came up"
                 return finish("INFRA", f"no boot in {boot_timeout:.0f} s ({what})")
+            if ready is not None and not link and now >= next_alert and now - ready > 8 * scale:
+                # A program that dies as it starts is never seen by name: look for the alert
+                # every 10 s instead of waiting for start_timeout.
+                next_alert = now + 10 * scale
+                shown = alerts()
+                if shown:
+                    return finish("FAIL", f"as it started, {said(shown)}")
             if ready is not None and now - ready > start_timeout:
-                return finish("NOSTART", f"the program did not start within {start_timeout:.0f} s of "
-                              + ("the agent's hello" if link else "the Finder"))
-        elif now - started > timeout:
-            return finish("TIMEOUT", f"started, but no end within {timeout:.0f} s")
+                shown = alerts() if spec.judge != "agent" else []
+                if shown:
+                    return finish("FAIL", f"as it started, {said(shown)}")
+                if link:
+                    return finish("NOSTART", f"the agent did not report the program's start within "
+                                  f"{start_timeout:.0f} s of its hello")
+                return finish("NOSTART", f"low memory never showed the program's name within {start_timeout:.0f} s "
+                              "of the Finder: it did not start, or it ended within 0.1 s")
+        elif spec.judge != "quit" and now - started > 10 * scale and now >= next_alert:
+            # A program that died of a system error does not end in the agent's or the marker's
+            # way: look for the Process Manager's alert every 10 s rather than wait for the timeout.
+            next_alert = now + 10 * scale
+            shown = alerts()
+            if shown:
+                return finish("FAIL", f"the program stopped, {said(shown)}")
+        if started is not None and now - started > timeout:
+            shown = alerts()
+            if shown:
+                return finish("FAIL", f"no end within {timeout:.0f} s, and {said(shown)}")
+            what = {"agent": "no exit status from the agent",
+                    "marker": f"the marker {spec.marker!r} did not turn up in RAM",
+                    "quit": "the Finder did not come back"}.get(spec.judge, "no end")
+            return finish("TIMEOUT", f"started, but {what} within {timeout:.0f} s")
         # The agent's frames.
         if link:
             try:
@@ -351,7 +464,15 @@ def judge_loop(spec, machine, qemu, link, inputs, log, res, marker, mac_name,
                 log(f"exit status {status}")
                 if started is None:
                     start_program(time.monotonic())
-                return finish(*agent_verdict(spec, status, norm(bytes(out)), norm(bytes(err))))
+                verdict = agent_verdict(spec, status, norm(bytes(out)), norm(bytes(err)))
+                if verdict[0] == "PASS" and marker and not marker_hits:
+                    try:
+                        marker_hits = ram_search()       # a last look, just after the exit
+                    except QemuError as error:
+                        return finish("INFRA", str(error))
+                    if not marker_hits:
+                        verdict = ("FAIL", f"{verdict[1]}, but the marker {spec.marker!r} never turned up in RAM")
+                return finish(*verdict)
         else:
             time.sleep(0.1)
         now = time.monotonic()
@@ -383,30 +504,54 @@ def judge_loop(spec, machine, qemu, link, inputs, log, res, marker, mac_name,
                     seen_name = True
                     if started is None and not link:
                         start_program(now)
+            if finder_seen and errcode == SMOKE_PANIC and spec.judge != "agent" and not panicked:
+                panicked = True
+                log("DSErrCode 32343: the program's panic handler (a smoke build)")
+                if not spec.expect_panic:
+                    return finish("FAIL", "the program panicked (its panic handler stored 32343 in DSErrCode)")
+                if not seen_name:            # too quick to be seen by name
+                    seen_name, last_name = True, now
+                    if started is None and not link:
+                        start_program(now)
             # The program has ended when the Finder is the current application and the program's
-            # name has not been seen for 2 s: CurApName follows every process switch (the Finder
-            # gets time whenever the program waits for an event), and on Mac OS 9 a read can land
-            # in another context and give garbage.
-            if seen_name and spec.judge == "quit" and app == "Finder" and now - last_name >= 2.0:
-                if errcode != 0:
+            # name has not been seen for 2 s (times --time-scale): CurApName follows every process
+            # switch (the Finder gets time whenever the program waits for an event), and on Mac OS 9
+            # a read can land in another context and give garbage.
+            if seen_name and spec.judge == "quit" and app == "Finder" and now - last_name >= gone_after:
+                if errcode not in (0, SMOKE_PANIC):
                     return finish("FAIL", f"back in the Finder with DSErrCode {errcode} (a system error)")
-                return finish("PASS", "the program ended and the Finder came back")
-            if seen_name and app == mac_name and errcode not in (0,) and started and spec.judge != "agent":
+                shown = alerts()
+                if shown:
+                    return finish("FAIL", said(shown))
+                if spec.expect_panic and not panicked:
+                    return finish("FAIL", "the program quit without the panic it is meant to end in")
+                unsent = inputs.unsent()
+                if unsent:
+                    step = spec.input[unsent[0]]
+                    what = step.get("keys") or (repr(step["text"]) if "text" in step else "the click")
+                    return finish("FAIL", f"the program ended before its input {what} (at {step.get('at', 0)} s) "
+                                  "was sent: it was meant to be running then")
+                return finish("PASS", "the program ended and the Finder came back"
+                              + (" after its expected panic" if panicked else ""))
+            if seen_name and app == mac_name and errcode not in (0, SMOKE_PANIC) and started \
+                    and spec.judge != "agent":
                 # A system error while the program runs: the bomb box waits for a click.
                 if now - started > 1:
                     return finish("FAIL", f"system error: DSErrCode {errcode}")
-        # RAM marker.
-        if spec.judge == "marker" and marker and now >= next_ram and (started or now - t0 > 8):
+        # RAM marker: the marker judge's verdict; with the agent judge, a second condition (the
+        # marker must turn up while the program runs, as quiet's leaked one does).
+        agent_marker = spec.judge == "agent" and marker and started and not marker_hits
+        if (spec.judge == "marker" or agent_marker) and marker and now >= next_ram \
+                and (started or now - t0 > 8):
             next_ram = now + poll_ram
-            dump = run_dir / "ram.bin"
             try:
-                qemu.ram_dump(machine.ram_mb << 20, dump)
-                hits = find_in_file(dump, marker)
+                hits = ram_search()
             except QemuError as error:
                 return finish("INFRA", str(error))
-            finally:
-                dump.unlink(missing_ok=True)
-            if hits:
+            if hits and spec.judge == "agent":
+                marker_hits = hits
+                log(f"marker in RAM at {', '.join(hex(h) for h in hits[:3])}")
+            elif hits:
                 if started is None:
                     start_program(now)
                 return finish("PASS", f"marker in RAM at {', '.join(hex(h) for h in hits[:3])}")

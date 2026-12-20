@@ -87,7 +87,7 @@ def get_assets(opts, need=True):
     if opts.emulator_dir:
         source = assetsmod.Source(root=opts.emulator_dir)
     else:
-        source = assetsmod.Source(url=opts.site, cache=opts.cache)
+        source = assetsmod.Source.for_lock(opts.site, opts.cache)
     try:
         found, _ = assetsmod.fetch(source, opts.cache, header=opts.header, log=say)
         return found
@@ -184,7 +184,7 @@ def cmd_assets(argv):
     common(p)
     a = p.parse_args(argv)
     source = (assetsmod.Source(root=a.emulator_dir) if a.emulator_dir
-              else assetsmod.Source(url=a.site, cache=a.cache))
+              else assetsmod.Source.for_lock(a.site, a.cache))
     found, facts = assetsmod.fetch(source, a.cache, header=a.header, check=a.action == "fetch", log=say)
     if a.action == "lock":
         assetsmod.write_lock(facts)
@@ -219,6 +219,8 @@ def main(argv=None):
         print("usage: mac-run {run|suite|build|assets|machines} ...  |  mac-run PROGRAM [ARGS...] (cargo runner)")
         return 0
     command, rest = argv[0], argv[1:]
+    from .qemu import stop_on_signals
+    stop_on_signals()
     try:
         if command == "run":
             return cmd_run(rest)

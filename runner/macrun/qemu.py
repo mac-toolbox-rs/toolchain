@@ -17,6 +17,31 @@ class QemuError(Exception):
     pass
 
 
+# Every QEMU this process started and has not stopped: each runs in its own session (so that a
+# Ctrl-C meant for mac-run does not reach it), so mac-run must end them itself when it is stopped.
+_live = set()
+_live_lock = threading.Lock()
+
+
+def kill_all():
+    """Ends every QEMU still running (a signal handler calls this before mac-run exits)."""
+    with _live_lock:
+        processes = list(_live)
+    for process in processes:
+        with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
+            os.killpg(process.pid, signal.SIGKILL)
+
+
+def stop_on_signals():
+    """SIGTERM, SIGINT and SIGHUP end the running QEMUs, then mac-run (status 128 + the signal)."""
+    def handler(signum, frame):
+        kill_all()
+        os._exit(128 + signum)
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        with contextlib.suppress(ValueError, OSError):    # not the main thread: leave it
+            signal.signal(sig, handler)
+
+
 # QMP qcodes for the characters a test types.
 CHAR_KEYS = {" ": ["spc"], "\n": ["ret"], "\r": ["ret"], "\t": ["tab"], ".": ["dot"], ",": ["comma"],
              "-": ["minus"], "=": ["equal"], "/": ["slash"], ";": ["semicolon"], "'": ["apostrophe"],
@@ -82,6 +107,8 @@ class Qemu:
                                                 stderr=stderr, start_new_session=True, env=self.env)
         except FileNotFoundError:
             raise QemuError(f"{self.command[0]} is not installed")
+        with _live_lock:
+            _live.add(self.process)
         self.started = time.monotonic()
         end = time.monotonic() + 20
         while True:
@@ -188,4 +215,6 @@ class Qemu:
         if self.sock:
             with contextlib.suppress(OSError):
                 self.sock.close()
+        with _live_lock:
+            _live.discard(process)
         self.process = None

@@ -35,8 +35,16 @@ runner's servers, at 10.0.2.2 (`guestfwd`: each connection starts `nethost.py se
 connection on its standard input and output, so no host port is used and runs in parallel do not
 collide): 47652 a greeting line and an echo, 7007 an echo, 8080 an HTTP echo, 8081 a line REPL.
 Rows with `udp = [PORT]` bind that port on the host's loopback instead (UDP and TCP), for the run;
-`--host-ports` says which ports a run may take (default 7007,9000). Open Transport on the q800's
-Run disk sends no frames yet, so network rows are Mac OS 9 only.
+`--host-ports` says which ports a run may take (default 7007,9000; `scripts/smoke.sh` adds 47652).
+A row that needs a port left out is skipped, and `mac-run suite` then exits 3 (`--allow-skip`
+accepts it), so a run that left out the network rows is not taken for a pass.
+
+Network rows are Mac OS 9 only. On the q800's Run disk Open Transport sends nothing: measured
+2026-12-20 with a packet capture of the q800's netdev (QEMU's `filter-dump`) through a boot and runs
+of http_simple, tcp_client and std_demo's std::net check, the capture held no frame at all (no DHCP,
+no ARP), and std::net's connect failed with ENOBUFS ("No buffer space available", os error 105).
+Most likely the Run disk's TCP/IP is not set up for the built-in Ethernet (the disk was made for
+Infinite Mac's Basilisk II); fixing it means changing the hosted disk.
 
 ## Commands
 
@@ -49,9 +57,11 @@ mac-run suite MANIFEST --programs DIR [--machines ...] [--shard I/N] [--jobs N] 
 mac-run PROGRAM [ARGS...]         the cargo runner: run the program on a Mac, with its console here
 ```
 
-Common options: `--emulator-dir` (a local checkout of the emulator site, in place of
-`--site https://mac-toolbox-rs.github.io/emulator/`; the default when
-`$CLASSIC_MAC_PROJECTS/mac-toolbox-rs-emulator` exists), `--library` (the classic-mac library, for
+Common options: `--emulator-dir` (a local checkout of the emulator site, in place of the web; the
+default when `$CLASSIC_MAC_PROJECTS/mac-toolbox-rs-emulator` exists; from the web the files come
+from the site's repository at the commit `assets.lock.json` names,
+`https://raw.githubusercontent.com/mac-toolbox-rs/emulator/COMMIT/`, which never changes, and then
+from `--site https://mac-toolbox-rs.github.io/emulator/`, which serves only its newest build), `--library` (the classic-mac library, for
 the Mac OS 9.2.1 CD), `--os9 cd|hosted|image:PATH`, `--agent`, `--cache` (default
 `~/.cache/mac-run`), `--work` (keep its path short: QEMU's socket paths must stay under 104
 bytes), `--nice`, `--time-scale` (multiplies every time limit, for slow machines),
@@ -62,10 +72,13 @@ and copies the toolchain's `agent.bin` beside them. Toolchains: `+NAME` (an inst
 toolchain: std comes prebuilt), a toolchain folder, or `live[:PROJECTS]` (the development trees:
 rust-lang-rust's stage 1 with `-Zbuild-std`, mac-toolbox-rs's linker wrappers, clang-retro's SDK).
 
-`mac-run suite` writes `results.json`, `--junit`, `--markdown` (the step summary) and one folder
-per run under `runs/` (`log.txt`, `stdout.txt`, `stderr.txt`, the QEMU command line, and a
-screenshot when the run did not pass). Its exit status is 1 when a row failed (rows with
-`allow_failure` do not count), 2 when only the infrastructure failed.
+`mac-run suite` writes `results.json`, `--junit`, `summary.md` (and appends it to `--markdown`,
+such as `$GITHUB_STEP_SUMMARY`) and one folder per run under `runs/` (`log.txt`, `stdout.txt`,
+`stderr.txt`, the QEMU command line, and a screenshot when the run did not pass). Its exit status
+is 1 when a row failed (rows with `allow_failure` do not count), 2 when only the infrastructure
+failed, 3 when every row that ran passed but rows were skipped for a host port (`--allow-skip`: 0).
+SIGINT, SIGTERM and SIGHUP end the running QEMUs with mac-run. A failed build prints the last
+lines of its log (`OUT/build-logs/`).
 
 ## Verdicts
 
@@ -78,7 +91,11 @@ screenshot when the run did not pass). Its exit status is 1 when a row failed (r
 | INFRA | QEMU did not start or the system did not boot | twice |
 | SKIP | the row cannot run here (no Mac OS 9 image, a host port not allowed, `skip`) | |
 
-A row that passes on a retry is reported as flaky.
+A row that passes on a retry after a FAIL or NOSTART is reported as flaky ("PASS (flaky)", `~`
+in the console), whether or not it has `flaky`: a program that died at once and then ran is a lead.
+A row with `allow_failure` that passes is reported as "PASS (expected to fail)" (`!`), so that an
+`allow_failure` that is no longer needed is seen (and removed: until then the row's regressions
+cannot fail the run).
 
 ## Judges
 
@@ -86,9 +103,18 @@ A row that passes on a retry is reported as flaky.
   stdin comes from `stdin`. PASS when the status is `expect_status` (a number, `nonzero` or `any`;
   default 0), every `expect` regex matches stdout (multi-line mode), every `expect_stderr` matches
   stderr, and no `reject` regex matches either (default `panicked at` when the expected status is 0).
+  With a `marker`, that text must also turn up in RAM while the program runs (quiet's leaked one).
 - `quit` (programs without std, which do not talk to the agent): watches `CurApName` and
-  `DSErrCode` in low memory. PASS when the program's name appears after the Finder and the
-  Finder comes back with `DSErrCode` 0; FAIL on a system error. `input` ends programs that wait.
+  `DSErrCode` in low memory. PASS when the program's name appears after the Finder, the Finder
+  comes back (the name unseen for 2 s, times `--time-scale`) with `DSErrCode` 0, every `input`
+  step was sent while the program still ran (one that ends before its Command-Q did not run its
+  event loop), and guest RAM holds no Process Manager alert "The application "X" has unexpectedly
+  quit, because an error of type N occurred" (System 7.5.3 and Mac OS 9 PowerPC show it after a
+  system error and leave `DSErrCode` 0; the alert's templates, always in RAM, do not count).
+  FAIL on a system error, that alert, or a panic: mac-toolbox-rs programs built with
+  `MAC_TOOLBOX_SMOKE` set (smoke/examples.toml's `[workspace] env`) store 32343 in `DSErrCode` in
+  their panic handler (without it a panic looks like a clean quit); `expect_panic = true` rows
+  must end that way. A program that dies as it starts is found by its alert within about 10 s.
 - `marker`: a text the program builds at run time, searched for in the guest's RAM (for programs
   that must run without the agent, such as the console window). The runner refuses a marker
   that occurs in the program's file.
@@ -103,13 +129,14 @@ TOML, one `[[program]]` per program, expanded into one row per machine (`name[-v
 | Field | Meaning |
 |---|---|
 | `name`, `variant` | the row's name; the built file is `<name>[-variant]-<cpu>.bin` |
-| `build` | `{ crate = "path" [, bin] }` (a crate of its own), `{ package, example [, features] [, env] }` (an example of the manifest's workspace, `[workspace] root`), `{ cmd, output [, std] }` (a shell command; `{cargo} {target} {offline} {std_flags} {target_dir}` are filled in), or `{ same = "name" }` (another row's file) |
+| `build` | `{ crate = "path" [, bin] [, features] [, env] }` (a crate of its own), `{ package, example [, features] [, env] }` (an example of the manifest's workspace, `[workspace] root`), `{ cmd, output [, std] }` (a shell command; `{cargo} {target} {offline} {std_flags} {target_dir}` are filled in), or `{ same = "name" }` (another row's file) |
 | `machines` | `q800`, `os9-ppc`, `os9-68k` |
 | `judge` | `agent`, `quit` or `marker` |
 | `expect`, `expect_stderr`, `reject`, `expect_status` | the agent judge's conditions |
 | `stdin` | text the program reads |
 | `input` | `[{ at = S, keys = "meta_l+q" \| text = "ping\r" \| click = true [, every = S] [, after = 'regex'] }]`: QMP key presses (qcodes joined by `+`, several presses by `,`), typed text or a mouse click, `at` seconds after the program starts or after its stdout matched `after` |
-| `marker` | the marker judge's text |
+| `marker` | the marker judge's text (with the agent judge: a text that must also turn up in RAM) |
+| `expect_panic` | quit judge: the program must end in its panic handler (DSErrCode 32343, a `MAC_TOOLBOX_SMOKE` build) |
 | `result_file`, `result_expect` | a file read back after the run |
 | `agent` | load the agent (default: with the agent judge only; programs that use the modem port need it off) |
 | `net`, `udp`, `net_expect` | the host servers; `net_expect = ["tcp:47652"]`: the host must have seen data there |
@@ -118,6 +145,9 @@ TOML, one `[[program]]` per program, expanded into one row per machine (`name[-v
 | `panic`, `lto_68k` | build options: `panic = "unwind"` (needs `-Zbuild-std`, so only with the live trees), LTO for 68k builds |
 | `allow_failure`, `flaky`, `tags`, `skip`, `note` | reporting; `--exclude-tags local-only,net` is what CI runs |
 | `[program.on.<machine>]` | any of these fields for one machine only |
+
+`[workspace]`: `root` (the cargo workspace of `{ package, example }` builds, relative to the
+manifest) and `env` (variables for every build, such as `MAC_TOOLBOX_SMOKE`).
 
 ## Mac OS 9 in CI
 
