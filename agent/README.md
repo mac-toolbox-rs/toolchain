@@ -35,12 +35,11 @@ any interrupt level, and Mac OS 9's Serial Driver does nothing in QEMU.
 Install it in the Extensions folder (System 7 and later) or in the System Folder (before). The host's side is, for now, the
 prototype `toolchain-macos9/test-programs/rust-std/tools/mac-run.py`, a runner for
 `cargo run`; that folder's README ("cargo run and the host agent") has how it is used and
-what was run.
+what was run. `sources.env` names mac-sdk a81355b, which has `runtime/libc/hostcon.c`, so
+programs built with the toolchain call the agent.
 
 Not done: the toolchain ships the agent but not the host's side (the runner above is a
-prototype outside this repository), and its programs call the agent only once `sources.env`
-names an SDK commit with `runtime/libc/hostcon.c` (0a75d8e, named at the time of writing, has
-none); nothing was run on a real Mac (there the line is 57600 bit/s, 8N1, and the frames have
+prototype outside this repository); nothing was run on a real Mac (there the line is 57600 bit/s, 8N1, and the frames have
 a checksum but are not sent again; on a Macintosh Plus with System 3.0 in stock Snow it
 runs, from the System Folder); the agent starts no
 program by itself (the runner puts it in Startup Items); the debugger stub is in the 68k half

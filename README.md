@@ -6,7 +6,7 @@ for
 | Target | Machines | Output |
 |---|---|---|
 | `powerpc-apple-macos9` | Power Macintosh, System 7.1.2 to Mac OS 9 | a PEF application |
-| `m68k-apple-macos` | 68k Macintosh, System 1 to Mac OS 8.1 | a `CODE` application |
+| `m68k-apple-macos` | 68k Macintosh, System 1 to Mac OS 8.1, and Power Macintoshes in the 68k emulator (std: a Plus with 1 MB and System 3.0 or later) | a `CODE` application |
 
 for these hosts: macOS on Apple silicon (`aarch64-apple-darwin`), Linux on x86-64
 (`x86_64-unknown-linux-gnu`) and Linux on ARM (`aarch64-unknown-linux-gnu`, glibc 2.35 or later
@@ -41,17 +41,17 @@ The `dist` branch of this repository is a rustup dist server with one channel, `
 
 ```bash
 export RUSTUP_DIST_SERVER=https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/dist
-rustup toolchain install nightly-2026-12-16 --profile minimal --no-self-update \
+rustup toolchain install nightly-<date> --profile minimal --no-self-update \
     --target powerpc-apple-macos9 --target m68k-apple-macos
 ```
 
-(with the date of a [release](https://github.com/mac-toolbox-rs/toolchain/releases)).
+(`<date>` is the date of a [release](https://github.com/mac-toolbox-rs/toolchain/releases)).
 `rustup target add`, `rustup update` and a `rust-toolchain.toml` work as for any toolchain, as
 long as `RUSTUP_DIST_SERVER` is set whenever rustup downloads.
 
 rustup has no way to give a channel of another server a name of its own, so the toolchain is
 installed under the name that Rust's own nightly of that date would have
-(`nightly-2026-12-16-aarch64-apple-darwin`), and plain `nightly` would take the place of Rust's
+(`nightly-<date>-aarch64-apple-darwin`), and plain `nightly` would take the place of Rust's
 nightly. Install a dated toolchain, in a shell where the variable is set only for that command,
 or use the `classic-mac` install above, which has no such clash.
 
@@ -102,7 +102,7 @@ It is a system extension for the Mac ("Rust Host Agent", about 9 KB, for 68k Mac
 Macintoshes alike) through which a program's standard output, error and input and its exit
 status reach a computer on the Mac's modem port. A program needs nothing for it: its C library
 calls the agent when it is there and uses its own console otherwise (the calls are the SDK's
-`runtime/libc/hostcon.c`, so `sources.env` must name an SDK commit that has it). The file is MacBinary;
+`runtime/libc/hostcon.c`; `sources.env` names a81355b, which has it). The file is MacBinary;
 copy it to the Mac decoded, for example onto a disk image with hfsutils
 (`hcopy -m agent.bin ":System Folder:Extensions:Rust Host Agent"`) or with a MacBinary-aware
 transfer, put it in the Extensions folder (System 7 and later) or the System Folder (earlier
@@ -143,7 +143,7 @@ clang and `pef-ld` and the SDK's tools, and `scripts/check-agent.py` checks a bu
 
 `linker/` is the linker driver, a Rust port of `tools/mac_link.py` of mac-toolbox-rs (which
 also links from a source tree of the SDK and for A/UX). `patches/` holds the changes applied
-to copies of the SDK (`patches/clib`, none at present) and of LLVM's libunwind
+to copies of the SDK (`patches/clib`; there are no clib patches at present) and of LLVM's libunwind
 (`patches/libunwind`) while the C library is built.
 
 ## Building it yourself
