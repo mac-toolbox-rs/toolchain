@@ -17,8 +17,10 @@ use crate::serial;
 use crate::toolbox as tb;
 
 unsafe extern "C" {
-    /// The handlers (driver.S), in the order of VECTORS.
-    static exc_vectors: [u32; 9];
+    /// The first exception handler (driver.S).
+    fn exc_2();
+    /// Where each handler is, from exc_2, in the order of VECTORS (driver.S).
+    static exc_offsets: [u16; 9];
     /// Copies bytes; -1 when the memory is not there (a bus error), else 0 (driver.S).
     fn stub_copy(dst: *mut u8, src: *const u8, n: i32) -> i32;
     /// A TRAP #15 (driver.S).
@@ -58,12 +60,12 @@ const _: () = assert!(size_of::<Saved>() == 62); // as driver.S pushes it
 fn hooks(on: bool) {
     for i in 0..VECTORS.len() {
         let at = VECTORS[i] as usize * 4;
-        // SAFETY: the exception vectors are long words of low memory, and exc_vectors is
+        // SAFETY: the exception vectors are long words of low memory, and exc_offsets is
         // driver.S's table of the handlers, which stay (this block is in the system heap).
         unsafe {
             if on {
                 OLD_VECTORS[i].set(tb::low(at));
-                tb::set_low(at, exc_vectors[i]);
+                tb::set_low(at, exc_2 as *const () as usize as u32 + exc_offsets[i] as u32);
             } else {
                 tb::set_low(at, OLD_VECTORS[i].get());
             }

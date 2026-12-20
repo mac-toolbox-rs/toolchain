@@ -5,6 +5,10 @@
 ; the calls. The Device Manager calls a driver's routines with the parameter
 ; block in a0 and the device control entry in a1. A routine that was not
 ; called "immediately" ends through jIODone.
+;
+; Everything here is reached PC-relative, as the Rust code reaches it
+; (build.sh): the image has no absolute pointer for the start code to
+; relocate.
 	.text
 	.globl	agent_driver
 	.p2align 1
@@ -36,12 +40,12 @@ drv_control:
 	rts
 1:	movem.l	%a0-%a1, -(%sp)
 	move.l	%a0, -(%sp)
-	move.l	agent_native, %d1            ; the PowerPC code, when it was loaded
+	move.l	(agent_native, %pc), %d1     ; the PowerPC code, when it was loaded
 	beq	3f
 	move.l	%d1, %a1
 	jsr	(%a1)
 	bra	4f
-3:	jsr	agent_control                ; agent_control(pb) (src/control.rs)
+3:	jsr	(agent_control, %pc)         ; agent_control(pb) (src/control.rs)
 4:
 	lea	(4, %sp), %sp
 	movem.l	(%sp)+, %a0-%a1
@@ -78,14 +82,14 @@ get_mem_fragment:
 ; sr and pc; when it returns, the program goes on.
 exc_2:
 	move.l	%d0, -(%sp)
-	move.l	stub_recover_sp, %d0         ; a fault of the stub's own memory access
+	move.l	(stub_recover_sp, %pc), %d0  ; a fault of the stub's own memory access
 	bne	stub_fault
 	move.l	(%sp)+, %d0
 	move.w	#2, -(%sp)
 	bra	exc_common
 exc_3:
 	move.l	%d0, -(%sp)
-	move.l	stub_recover_sp, %d0         ; a fault of the stub's own memory access
+	move.l	(stub_recover_sp, %pc), %d0  ; a fault of the stub's own memory access
 	bne	stub_fault
 	move.l	(%sp)+, %d0
 	move.w	#3, -(%sp)
@@ -115,7 +119,7 @@ exc_common:
 	.short	0x007C, 0x0700               ; ori #0x0700, sr
 	movem.l	%d0-%d7/%a0-%a6, -(%sp)
 	move.l	%sp, -(%sp)
-	jsr	stub_enter
+	jsr	(stub_enter, %pc)
 	lea	(4, %sp), %sp
 	movem.l	(%sp)+, %d0-%d7/%a0-%a6
 	lea	(2, %sp), %sp
@@ -125,19 +129,21 @@ exc_common:
 ; memory is not there (a bus error), gives -1.
 	.globl	stub_copy
 stub_copy:
+	lea	(stub_recover_sp, %pc), %a0
+	move.l	%sp, (%a0)
 	move.l	(4, %sp), %a1
 	move.l	(8, %sp), %a0
 	move.l	(12, %sp), %d1
-	move.l	%sp, stub_recover_sp
 	bra	2f
 1:	move.b	(%a0)+, (%a1)+
 2:	sub.l	#1, %d1
 	bpl	1b
 	moveq	#0, %d0
-3:	move.l	#0, stub_recover_sp
+3:	lea	(stub_recover_sp, %pc), %a0
+	clr.l	(%a0)
 	rts
 stub_fault:
-	move.l	stub_recover_sp, %sp         ; drop the exception frame
+	move.l	(stub_recover_sp, %pc), %sp  ; drop the exception frame
 	moveq	#-1, %d0
 	bra	3b
 
@@ -150,11 +156,17 @@ stub_break:
 stub_exit:
 	.short	0xA9F4                       ; _ExitToShell
 
+; The handlers, in the order of stub.rs's VECTORS, as offsets from exc_2
+; (the code reaches everything PC-relative, so the image has no absolute
+; pointer for the start code to relocate).
+	.globl	exc_2, exc_offsets
+	.p2align 1
+exc_offsets:
+	.short	0, exc_3 - exc_2, exc_4 - exc_2, exc_5 - exc_2, exc_6 - exc_2
+	.short	exc_7 - exc_2, exc_8 - exc_2, exc_9 - exc_2, exc_47 - exc_2
+
 	.data
 	.p2align 1
-	.globl	exc_vectors
-exc_vectors:
-	.long	exc_2, exc_3, exc_4, exc_5, exc_6, exc_7, exc_8, exc_9, exc_47
 ; The PowerPC agent_control's routine descriptor, or 0 (src/loader.rs sets it).
 	.globl	agent_native
 agent_native:

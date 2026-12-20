@@ -54,10 +54,12 @@
 //! symbol. So nothing here can panic, and there is no panic handler.
 //!
 //! The 68k half is a code resource with no A5 world. Its code and data are one block, which the
-//! loader copies into the system heap; the code reaches its data PC-relative (`-C
-//! code-model=small`), and the SDK's start code (start-coderes.S) relocates the few absolute
-//! pointers where the block is. So statics work there as in an application, and on PowerPC
-//! they are the fragment's data section.
+//! loader copies into the system heap; the code reaches its data, its functions and driver.S
+//! PC-relative (`-C code-model=small -C relocation-model=pic -Z
+//! direct-access-external-data=yes`: no GOT, and jump tables of offsets). The only absolute
+//! pointer in the image is the SDK start code's own jump to `main`, which the start code
+//! (start-coderes.S) relocates where the block is. So statics work there as in an application,
+//! and on PowerPC they are the fragment's data section.
 #![no_std]
 #![cfg_attr(target_arch = "m68k", feature(asm_experimental_arch))]
 
