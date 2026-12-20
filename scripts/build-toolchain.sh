@@ -192,7 +192,9 @@ fi
 # patches/clib applied: libmacrt.a with the plain flags, and libc.a, libmacos.a and
 # libmacconsole.a with -ffunction-sections -fdata-sections so that the linker drops what a
 # program does not use. Source and build paths are mapped (-ffile-prefix-map) so that the
-# archives name no folder of this machine.
+# archives name no folder of this machine. The SDK's build-libc.sh sets the flags of each CPU
+# itself: on PowerPC errno is a function (__mac_errno_location, one per Multiprocessing Services
+# task) and picolibc has its stdio locks; on 68k it is single-threaded.
 say "C library (picolibc, Mac layer, console, compiler-rt builtins) for both CPUs"
 info=$work/BUILD-INFO.txt
 {
@@ -213,6 +215,7 @@ cp -R "$src/sdk/runtime" "$src/sdk/include" "$cs/"
 cp -R "$src/llvm/compiler-rt/lib/builtins" "$work/llvm-src/compiler-rt/lib/builtins"
 cp -R "$src/llvm/libunwind" "$work/llvm-src/libunwind"
 for pf in "$here"/patches/clib/*.patch; do
+    [ -f "$pf" ] || continue        # none at present
     if patch -s -p1 -N --dry-run -d "$cs" <"$pf" >/dev/null 2>&1; then
         patch -s -p1 -N -d "$cs" <"$pf"
         echo "  applied $(basename "$pf")" >> "$info"
@@ -253,6 +256,7 @@ clib=$work/clib
 # program links it only when rustc asks for -lunwind (panic=unwind).
 say "libunwind.a for both CPUs"
 for pf in "$here"/patches/libunwind/*.patch; do
+    [ -f "$pf" ] || continue
     patch -s -p1 -N -d "$work/llvm-src/libunwind" <"$pf"
     echo "  libunwind: applied $(basename "$pf")" >> "$info"
 done

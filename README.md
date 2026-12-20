@@ -115,8 +115,9 @@ share/doc/classic-mac                BUILD-INFO.txt (the commits it was built fr
 | picolibc | [clang-retro/picolibc](https://github.com/clang-retro/picolibc) | |
 
 `linker/` is the linker driver, a Rust port of `tools/mac_link.py` of mac-toolbox-rs (which
-also links from a source tree of the SDK and for A/UX). `patches/` holds two
-small changes applied to copies of the SDK and of LLVM's libunwind while the C library is built.
+also links from a source tree of the SDK and for A/UX). `patches/` holds the changes applied
+to copies of the SDK (`patches/clib`, none at present) and of LLVM's libunwind
+(`patches/libunwind`) while the C library is built.
 
 ## Building it yourself
 
