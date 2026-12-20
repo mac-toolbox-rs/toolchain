@@ -40,10 +40,35 @@
 //!                      library's __mac_stack_peak measures them
 //! ```
 //!
+//! The C library's memory plan (its macmem.h; programs that use std only):
+//!
+//! ```text
+//! --mac-pool=KB          the pool that malloc (Rust's allocator) serves every thread from
+//! --mac-pool-min=KB      the least pool the program runs with
+//! --mac-toolbox=KB       the application heap kept for the Toolbox
+//! --mac-threads=N        threads made at start-up
+//! --mac-thread-stack=KB  their stacks
+//! --mac-proxies=N        Thread Manager proxies made at start-up (PowerPC MP only)
+//! --mac-overflow-max=KB  the most temporary memory taken past the pool
+//! --mac-mem-flags=LIST   comma-separated: pool-fixed, no-overflow, strict-threads,
+//!                        no-alert, report
+//! ```
+//!
+//! Sizes are KiB, or MiB with an M suffix. Any of them, or a declaration in the program
+//! (`mac_memory!` of mac-toolbox-base), declares the program's memory: the linker resolves
+//! the plan, writes it into the program's `__mac_memory_config` and computes the SIZE
+//! resource from it (unless --mac-size is given). They go to the linker as --pool,
+//! --pool-min, --toolbox, --threads, --thread-stack, --proxies, --overflow-max and
+//! --mem-flags (KiB and counts), the options of lld's pef and maccode flavours and of the
+//! SDK's peflink.py and codelink.py. A SIZE resource that the program defines itself
+//! replaces the linker's; for a program that uses std its sizes go to the linker too
+//! (--program-size PREF,MIN in KiB), so that the plan records them.
+//!
 //! The environment sets the same for every program of a build: MAC_SIZE, MAC_MIN_SIZE,
-//! MAC_STACK and MAC_STACK_PAINT=1. An option on the link line wins; MAC_STACK and
-//! MAC_STACK_PAINT are left out, with a warning, for programs they cannot apply to. Other
-//! variables:
+//! MAC_STACK and MAC_STACK_PAINT=1, and MAC_POOL, MAC_POOL_MIN, MAC_TOOLBOX, MAC_THREADS,
+//! MAC_THREAD_STACK, MAC_PROXIES, MAC_OVERFLOW_MAX and MAC_MEM_FLAGS. An option on the link
+//! line wins; MAC_STACK, MAC_STACK_PAINT and the memory plan's variables are left out, with a
+//! warning, for programs they cannot apply to. Other variables:
 //!
 //! ```text
 //! MAC_LIBC_CONSOLE=file  leave the console window (libmacconsole.a) out of a std program:
@@ -51,7 +76,10 @@
 //! MAC_CLIB=DIR           another C library (DIR/ppc, DIR/m68k) in place of the toolchain's
 //! MAC_CLIB_ANY=1         link with a C library that lacks what std needs
 //! MAC_UNWIND=DIR         another libunwind.a (DIR/ppc, DIR/m68k), for panic=unwind
-//! MAC_PEF_LD, MAC_CODE_LD   another linker in place of mac-link/lld
+//! MAC_PEF_LD, MAC_CODE_LD   another linker in place of mac-link/lld: lld, or the SDK's
+//!                        peflink.py and codelink.py (a name that ends in .py, run with
+//!                        python3 as mac_link.py runs them: no --verbose, no --imports, no
+//!                        debug file)
 //! MAC_DEBUG_FILE=0       do not write the debug file (see below)
 //! MAC_LINK_VERBOSE=1     print rustc's arguments and the linker's command line
 //! MAC_LINK_SUMMARY=1     print what was linked
@@ -661,7 +689,92 @@ fn memory_options(opts: &HashMap<String, String>) -> Res<Vec<String>> {
     if opts.get("stack-paint").is_some_and(|v| v != "0" && !v.is_empty()) {
         out.push("--stack-paint".into());
     }
+    out.extend(memory_plan_options(opts)?);
     Ok(out)
+}
+
+/// The unit of a memory-plan option's value.
+#[derive(Clone, Copy, PartialEq)]
+enum Unit {
+    Kib,
+    Count,
+    List,
+}
+
+/// The C library's memory plan: --mac-KEY (and the variable) for the linker's --KEY.
+const MEM_PLAN: &[(&str, &str, Unit)] = &[
+    ("pool", "MAC_POOL", Unit::Kib),
+    ("pool-min", "MAC_POOL_MIN", Unit::Kib),
+    ("toolbox", "MAC_TOOLBOX", Unit::Kib),
+    ("threads", "MAC_THREADS", Unit::Count),
+    ("thread-stack", "MAC_THREAD_STACK", Unit::Kib),
+    ("proxies", "MAC_PROXIES", Unit::Count),
+    ("overflow-max", "MAC_OVERFLOW_MAX", Unit::Kib),
+    ("mem-flags", "MAC_MEM_FLAGS", Unit::List),
+];
+
+/// A --mac-KEY=VALUE option (or --mac-stack-paint) as its key and value. Any other
+/// argument that starts with --mac- is an error: `-C link-arg=--mac-pool -C link-arg=300`
+/// would otherwise leave the program without its option, silently.
+fn mac_option(arg: &str) -> Res<Option<(String, String)>> {
+    let Some(rest) = arg.strip_prefix("--mac-") else {
+        return Ok(None);
+    };
+    if let Some((k, v)) = rest.split_once('=') {
+        return Ok(Some((k.to_string(), v.to_string())));
+    }
+    if rest == "stack-paint" {
+        return Ok(Some(("stack-paint".into(), "1".into())));
+    }
+    Err(format!("{arg}: give the value after '=' ({arg}=VALUE)"))
+}
+
+fn is_mem_key(key: &str) -> bool {
+    MEM_PLAN.iter().any(|(k, _, _)| *k == key)
+}
+
+/// The linker's memory-plan options (--pool 768, ...), from the --mac-pool and other
+/// options, checked for form: sizes in KiB (an M suffix counts MiB), counts, and the flags
+/// as a list without spaces. The linker checks the values and the flags' names.
+fn memory_plan_options(opts: &HashMap<String, String>) -> Res<Vec<String>> {
+    let mut out = Vec::new();
+    for &(key, _, unit) in MEM_PLAN {
+        let Some(given) = opts.get(key) else { continue };
+        if unit == Unit::List {
+            let names: Vec<&str> = given.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
+            if !names.is_empty() {
+                out.push(format!("--{key}"));
+                out.push(names.join(","));
+            }
+            continue;
+        }
+        let v = given.trim().to_ascii_uppercase();
+        let (digits, scale) = match v.as_bytes().last() {
+            Some(b'K') if unit == Unit::Kib => (&v[..v.len() - 1], 1u64),
+            Some(b'M') if unit == Unit::Kib => (&v[..v.len() - 1], 1024),
+            _ => (&v[..], 1),
+        };
+        let n = digits.parse::<u64>().ok().filter(|_| !digits.is_empty() && digits.bytes().all(|c| c.is_ascii_digit()));
+        let Some(n) = n.and_then(|n| n.checked_mul(scale)) else {
+            let unit_text = if unit == Unit::Kib { " of KiB (or MiB with M)" } else { "" };
+            return Err(format!("--mac-{key}={given}: give a whole number{unit_text}"));
+        };
+        out.push(format!("--{key}"));
+        out.push(n.to_string());
+    }
+    Ok(out)
+}
+
+/// The sizes of the SIZE resource that the program defines itself (ID -1, else 0; the first
+/// on the link line), as the linker's --program-size takes them: "PREFERRED,MINIMUM" in KiB.
+fn program_size(found: &[Resource]) -> Option<String> {
+    [-1i16, 0].iter().find_map(|&want| {
+        found.iter().find(|r| &r.rtype == b"SIZE" && r.id == want && r.data.len() >= 10).map(|r| {
+            let pref = u32::from_be_bytes([r.data[2], r.data[3], r.data[4], r.data[5]]);
+            let least = u32::from_be_bytes([r.data[6], r.data[7], r.data[8], r.data[9]]);
+            format!("{},{}", pref / 1024, least / 1024)
+        })
+    })
 }
 
 /// Where the program ends up: cargo links in `deps/`, or in
@@ -774,10 +887,8 @@ fn run() -> Res<i32> {
         if a == "-o" {
             output = args.get(i + 1).cloned();
             i += 1;
-        } else if let Some((k, v)) = a.strip_prefix("--mac-").and_then(|r| r.split_once('=')) {
-            opts.insert(k.to_string(), v.to_string());
-        } else if a == "--mac-stack-paint" {
-            opts.insert("stack-paint".into(), "1".into());
+        } else if let Some((k, v)) = mac_option(a)? {
+            opts.insert(k, v);
         } else if a == "-L" && i + 1 < args.len() {
             search.push(args[i + 1].clone());
             i += 1;
@@ -803,6 +914,7 @@ fn run() -> Res<i32> {
     let mut unknown: Vec<&String> = opts
         .keys()
         .filter(|k| !matches!(k.as_str(), "name" | "creator" | "type" | "size" | "min-size" | "stack" | "stack-paint"))
+        .filter(|k| !is_mem_key(k))
         .collect();
     unknown.sort();
     if let Some(k) = unknown.first() {
@@ -837,16 +949,28 @@ fn run() -> Res<i32> {
             break;
         }
     }
-    for (key, var) in [("size", "MAC_SIZE"), ("min-size", "MAC_MIN_SIZE"), ("stack", "MAC_STACK"), ("stack-paint", "MAC_STACK_PAINT")] {
+    // The memory plan is the C library's: a program without it has none.
+    if let Some(&(key, _, _)) = MEM_PLAN.iter().find(|(k, _, _)| opts.contains_key(*k)) {
+        if !uses_libc {
+            return Err(format!(
+                "--mac-{key} and the other memory-plan options are for programs that use std (over \
+                 the C library), and {} does not",
+                file_name(&output)
+            ));
+        }
+    }
+    let basic = [("size", "MAC_SIZE"), ("min-size", "MAC_MIN_SIZE"), ("stack", "MAC_STACK"), ("stack-paint", "MAC_STACK_PAINT")];
+    for (key, var) in basic.into_iter().chain(MEM_PLAN.iter().map(|&(k, v, _)| (k, v))) {
         let Some(value) = env::var(var).ok().filter(|v| !v.is_empty()) else { continue };
         if opts.contains_key(key) {
             continue;
         }
-        // From the environment, a stack option that cannot apply to this program is left
-        // out with a warning, so that the variables can be set for a build of mixed
-        // programs: a 68k program without the C library has no start-up to make the stack
-        // (on PowerPC the cfrg makes it, but the paint is the C library's).
-        if matches!(key, "stack" | "stack-paint") && !uses_libc && (cpu == Cpu::M68k || key == "stack-paint") {
+        // From the environment, a stack or memory-plan option that cannot apply to this
+        // program is left out with a warning, so that the variables can be set for a build of
+        // mixed programs: a 68k program without the C library has no start-up to make the
+        // stack (on PowerPC the cfrg makes it, but the paint and the plan are the C
+        // library's).
+        if (matches!(key, "stack" | "stack-paint") || is_mem_key(key)) && !uses_libc && (cpu == Cpu::M68k || key != "stack") {
             warn(&format!("{var} left out for {}: the program does not use the C library", file_name(&output)));
             continue;
         }
@@ -939,34 +1063,40 @@ fn run() -> Res<i32> {
     let name = opts.get("name").filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| base.clone());
     let linked = tmp.0.join("linked.bin");
     let own_lld = bundle.join(if cfg!(windows) { "lld.exe" } else { "lld" });
-    let mut cmd = match cpu {
-        Cpu::Ppc => {
-            let mut c = match env::var_os("MAC_PEF_LD").filter(|v| !v.is_empty()) {
-                Some(ld) => Command::new(ld),
-                None => {
-                    let mut c = Command::new(&own_lld);
-                    c.args(["-flavor", "pef"]);
-                    c
-                }
-            };
-            c.arg("--verbose").arg("--imports").arg(bundle.join("imports.json"));
+    let other_ld = env::var_os(match cpu {
+        Cpu::Ppc => "MAC_PEF_LD",
+        Cpu::M68k => "MAC_CODE_LD",
+    })
+    .filter(|v| !v.is_empty());
+    // The SDK's Python linkers, run as mac_link.py runs them (they take neither --verbose nor
+    // --debug-file, and peflink.py has its imports.json beside it).
+    let python_ld = other_ld.as_ref().is_some_and(|ld| Path::new(ld).extension().is_some_and(|e| e == "py"));
+    let mut cmd = match (&other_ld, cpu) {
+        (Some(ld), _) if python_ld => {
+            let mut c = Command::new("python3");
+            c.arg("-I").arg(ld);
             c
         }
-        Cpu::M68k => {
-            let mut c = match env::var_os("MAC_CODE_LD").filter(|v| !v.is_empty()) {
-                Some(ld) => Command::new(ld),
-                None => {
-                    let mut c = Command::new(&own_lld);
-                    c.args(["-flavor", "maccode"]);
-                    c
-                }
-            };
-            c.arg("--verbose");
+        (Some(ld), _) => Command::new(ld),
+        (None, Cpu::Ppc) => {
+            let mut c = Command::new(&own_lld);
+            c.args(["-flavor", "pef"]);
+            c
+        }
+        (None, Cpu::M68k) => {
+            let mut c = Command::new(&own_lld);
+            c.args(["-flavor", "maccode"]);
             c
         }
     };
+    if !python_ld {
+        cmd.arg("--verbose");
+        if cpu == Cpu::Ppc {
+            cmd.arg("--imports").arg(bundle.join("imports.json"));
+        }
+    }
     let folder = final_folder(Path::new(&plain).parent().unwrap_or(Path::new("")));
-    if env::var("MAC_DEBUG_FILE").ok().as_deref() != Some("0") {
+    if !python_ld && env::var("MAC_DEBUG_FILE").ok().as_deref() != Some("0") {
         // The symbols and the debug information, for a debugger on this computer: nothing of
         // them goes into the program.
         let suffix = match cpu {
@@ -979,6 +1109,11 @@ fn run() -> Res<i32> {
     cmd.arg("--creator").arg(opts.get("creator").map_or("????", String::as_str));
     cmd.arg("--type").arg(opts.get("type").map_or("APPL", String::as_str));
     cmd.args(&memory);
+    // A SIZE resource that the program defines itself replaces the linker's (below); the
+    // memory plan records its sizes.
+    if let Some(sizes) = program_size(&found).filter(|_| uses_libc) {
+        cmd.arg("--program-size").arg(sizes);
+    }
     if uses_libc && cpu == Cpu::Ppc {
         cmd.args(["--entry", "__crt_main"]);
     }
@@ -1153,6 +1288,52 @@ mod tests {
         let b: &[u8] = b"\x7fELFbbbb";
         let blob = write_archive(&[a, b]);
         assert_eq!(archive_members("x.a", &blob).unwrap(), vec![a, b]);
+    }
+
+    #[test]
+    fn memory_plan() {
+        let opts = |pairs: &[(&str, &str)]| -> HashMap<String, String> {
+            pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        };
+        let got = memory_options(&opts(&[
+            ("mem-flags", " report , no-alert,"),
+            ("threads", "8"),
+            ("pool", "2M"),
+            ("size", "4096"),
+            ("overflow-max", "512k"),
+            ("pool-min", "256"),
+        ]))
+        .unwrap();
+        let want = [
+            "--size", "4096", "--pool", "2048", "--pool-min", "256", "--threads", "8", "--overflow-max", "512",
+            "--mem-flags", "report,no-alert",
+        ];
+        assert_eq!(got, want);
+        assert!(memory_options(&opts(&[("threads", "8K")])).is_err());
+        assert!(memory_options(&opts(&[("pool", "M")])).is_err());
+        assert!(memory_options(&opts(&[("toolbox", "-5")])).is_err());
+        assert!(memory_options(&opts(&[("mem-flags", " , ")])).unwrap().is_empty());
+        let size = |id: i16, pref: u32, least: u32| {
+            let mut d = vec![0x58, 0x80];
+            d.extend(pref.to_be_bytes());
+            d.extend(least.to_be_bytes());
+            res(b"SIZE", id, b"", &d)
+        };
+        assert_eq!(program_size(&[res(b"STR ", -1, b"", b"x")]), None);
+        assert_eq!(program_size(&[size(0, 1 << 20, 1 << 19), size(-1, 3 << 20, 2 << 20)]).as_deref(), Some("3072,2048"));
+        assert_eq!(program_size(&[size(0, 1 << 20, 1500 * 1024)]).as_deref(), Some("1024,1500"));
+    }
+
+    #[test]
+    fn mac_options() {
+        let kv = |k: &str, v: &str| Some((k.to_string(), v.to_string()));
+        assert_eq!(mac_option("--mac-pool=300").unwrap(), kv("pool", "300"));
+        assert_eq!(mac_option("--mac-mem-flags=").unwrap(), kv("mem-flags", ""));
+        assert_eq!(mac_option("--mac-stack-paint").unwrap(), kv("stack-paint", "1"));
+        assert_eq!(mac_option("--gc-sections").unwrap(), None);
+        assert_eq!(mac_option("300").unwrap(), None);
+        assert!(mac_option("--mac-pool").is_err());
+        assert!(mac_option("--mac-size").is_err());
     }
 
     #[test]

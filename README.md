@@ -81,8 +81,11 @@ rustflags = ["-C", "link-arg=--mac-creator=HELO", "-C", "link-arg=--mac-size=409
 ```
 
 `--mac-name`, `--mac-creator`, `--mac-type`, `--mac-size` (the memory partition, in KiB),
-`--mac-min-size`, `--mac-stack` and `--mac-stack-paint`; `linker/src/main.rs` describes them
-and the environment variables that do the same for a whole build.
+`--mac-min-size`, `--mac-stack` and `--mac-stack-paint`, and for a program that uses std the
+C library's memory plan: `--mac-pool`, `--mac-pool-min`, `--mac-toolbox`, `--mac-threads`,
+`--mac-thread-stack`, `--mac-proxies`, `--mac-overflow-max` and `--mac-mem-flags` (the linker
+then computes the partition from them). `linker/src/main.rs` describes them and the
+environment variables that do the same for a whole build.
 
 ## What is in the toolchain
 
