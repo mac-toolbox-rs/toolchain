@@ -114,13 +114,11 @@ jobs:
           # Of LLVM, only what the C library and libunwind.a are built from.
           LLVM_PATHS="compiler-rt/lib/builtins libunwind llvm/LICENSE.TXT lld/LICENSE.TXT compiler-rt/LICENSE.TXT" \
             sh scripts/fetch-sources.sh src
-      # The host agent (agent/): a Mac system extension, the same file on every host. It takes
-      # seconds, so it comes before the hours of the compiler; the toolchain ships it as
-      # share/classic-mac/agent.bin.
-      - name: Build the host agent
-        run: sh scripts/build-agent.sh --llvm llvm-install --sdk src/sdk --out build/agent.bin
+      # build-toolchain.sh also builds the host agent (agent/, in Rust: with the stage 1 compiler,
+      # as soon as that is built), a Mac system extension that is the same file on every host;
+      # the toolchain ships it as share/classic-mac/agent.bin.
       - name: Build the toolchain
-        run: sh scripts/build-toolchain.sh --src src --llvm llvm-install --out toolchain --agent build/agent.bin
+        run: sh scripts/build-toolchain.sh --src src --llvm llvm-install --out toolchain
       - name: Build a program with it
         run: sh scripts/test-toolchain.sh toolchain test-work
       - name: Package

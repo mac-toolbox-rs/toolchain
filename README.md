@@ -138,8 +138,10 @@ share/doc/classic-mac                BUILD-INFO.txt (the commits it was built fr
 | Mac SDK | [mac-toolbox-rs/mac-sdk](https://github.com/mac-toolbox-rs/mac-sdk), a fork of [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk) | C library changes the standard library needs |
 | picolibc | [clang-retro/picolibc](https://github.com/clang-retro/picolibc) | |
 
-`agent/` is the host agent's source; `scripts/build-agent.sh` builds it with the toolchain's
-clang and `pef-ld` and the SDK's tools, and `scripts/check-agent.py` checks a built one.
+`agent/` is the host agent's source, in Rust (a `no_std` crate, with its driver header and
+exception entries in assembly); `scripts/build-agent.sh` builds it with the toolchain's rustc
+(`--rustc`), clang and `pef-ld` and the SDK's tools, and `scripts/check-agent.py` checks a built
+one.
 
 `linker/` is the linker driver, a Rust port of `tools/mac_link.py` of mac-toolbox-rs (which
 also links from a source tree of the SDK and for A/UX). `patches/` holds the changes applied
@@ -151,7 +153,7 @@ to copies of the SDK (`patches/clib`; there are no clib patches at present) and 
 ```bash
 sh scripts/fetch-sources.sh src
 sh scripts/build-llvm.sh src/llvm llvm-build llvm-install        # about an hour
-sh scripts/build-toolchain.sh --src src --llvm llvm-install --out toolchain    # builds the agent too
+sh scripts/build-toolchain.sh --src src --llvm llvm-install --out toolchain    # and the agent
 sh scripts/test-toolchain.sh toolchain test-work
 rustup toolchain link classic-mac "$PWD/toolchain"
 ```
@@ -162,8 +164,9 @@ the downloads and the rustup channel manifest from the result.
 ## Releasing
 
 Run the **Toolchain** workflow (Actions, "Run workflow") with **publish** ticked. It builds
-LLVM for each host (kept in the cache per LLVM commit), builds the host agent and then the
-three toolchains and tests them (the three hosts' agents must be the same file),
+LLVM for each host (kept in the cache per LLVM commit), then the three toolchains (each with
+the host agent, which its stage 1 compiler builds) and tests them (the three hosts' agents must
+be the same file),
 creates the release `nightly-<date>` and updates the `dist` branch. To release newer sources,
 change the commits in `sources.env` first.
 

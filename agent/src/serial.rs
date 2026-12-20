@@ -1,0 +1,124 @@
+//! The modem port, by polling the serial chip, and the protocol's frames.
+
+use core::ptr;
+
+/// Low-memory globals: the serial chip's read and write base addresses, and the tick count.
+const SCC_RD: usize = 0x1D8;
+const SCC_WR: usize = 0x1DC;
+const TICKS: usize = 0x16A;
+/// Channel A (the modem port): its control and data registers, from the base addresses.
+const CTL: usize = 2;
+const DATA: usize = 6;
+
+/// Ticks (1/60 s) that a byte of a frame may take before the frame is given up.
+const BYTE_WAIT: u32 = 60;
+
+#[inline(always)]
+fn ticks() -> u32 {
+    // SAFETY: Ticks is a long word of low memory, which every Mac has (on Mac OS 9 too: low
+    // memory is mapped for PowerPC code); the system changes it at interrupt time.
+    unsafe { ptr::read_volatile(TICKS as *const u32) }
+}
+
+#[inline(always)]
+fn read(reg: usize) -> u8 {
+    // SAFETY: SCCRd holds the address of the serial chip's read registers, set up by the system
+    // at startup; the register is read in place.
+    unsafe { ptr::read_volatile((*(SCC_RD as *const *const u8)).add(reg)) }
+}
+
+#[inline(always)]
+fn write(reg: usize, value: u8) {
+    // SAFETY: as for read, with SCCWr, the chip's write registers.
+    unsafe { ptr::write_volatile((*(SCC_WR as *const *mut u8)).add(reg), value) }
+}
+
+/// Sets the port up. It leaves the interrupt registers as they are: on a Macintosh Plus the mouse
+/// comes in through them.
+pub fn init() {
+    const REGS: [u8; 14] = [
+        4, 0x44, // x16 clock, 1 stop bit, no parity
+        3, 0xC1, // receive 8 bits, on
+        5, 0xEA, // DTR, send 8 bits, on, RTS
+        11, 0x50, // both clocks from the baud rate generator
+        12, 0x00, 13, 0x00, // 57600 bit/s from 3.6864 MHz
+        14, 0x01, // the generator on
+    ];
+    read(CTL); // the next write names a register
+    for &r in &REGS {
+        write(CTL, r);
+    }
+}
+
+/// Drops what is left in the receiver (of an earlier program).
+pub fn drain() {
+    while read(CTL) & 0x01 != 0 {
+        read(DATA);
+    }
+}
+
+fn put(c: u8) {
+    let give_up = ticks().wrapping_add(60);
+    while read(CTL) & 0x04 == 0 && ticks() < give_up {}
+    write(DATA, c);
+}
+
+/// Gives the next byte, or None after `wait` ticks without one (0: no limit).
+fn get(wait: u32) -> Option<u8> {
+    let give_up = ticks().wrapping_add(wait);
+    loop {
+        if read(CTL) & 0x01 != 0 {
+            return Some(read(DATA));
+        }
+        if wait != 0 && ticks() >= give_up {
+            return None;
+        }
+    }
+}
+
+/// Sends a frame whose payload is `head` and then `body`.
+pub fn send(kind: u8, head: &[u8], body: &[u8]) {
+    let len = head.len() + body.len();
+    let mut sum = kind.wrapping_add((len >> 8) as u8).wrapping_add(len as u8);
+    put(0x01);
+    put(b'R');
+    put(kind);
+    put((len >> 8) as u8);
+    put(len as u8);
+    for &c in head.iter().chain(body) {
+        sum = sum.wrapping_add(c);
+        put(c);
+    }
+    put(sum);
+}
+
+/// Receives a frame: its type and the length of its payload, or None (no frame in time, or a
+/// damaged one). Up to `buf.len()` bytes of the payload go to `buf`; the length given is of
+/// those. `wait` is for the frame's start, in ticks (0: no limit).
+pub fn receive(buf: &mut [u8], wait: u32) -> Option<(u8, u16)> {
+    loop {
+        if get(wait)? != 0x01 {
+            continue;
+        }
+        // (a byte that does not come in time is not the start of a frame either)
+        if get(if wait != 0 { wait } else { BYTE_WAIT }) == Some(b'R') {
+            break;
+        }
+    }
+    let kind = get(BYTE_WAIT)?;
+    let hi = get(BYTE_WAIT)?;
+    let lo = get(BYTE_WAIT)?;
+    let n = u16::from_be_bytes([hi, lo]) as usize;
+    let mut sum = kind.wrapping_add(hi).wrapping_add(lo);
+    for i in 0..n {
+        let c = get(BYTE_WAIT)?;
+        sum = sum.wrapping_add(c);
+        if let Some(slot) = buf.get_mut(i) {
+            *slot = c;
+        }
+    }
+    if get(BYTE_WAIT)? != sum {
+        return None;
+    }
+    Some((kind, n.min(buf.len()) as u16))
+}

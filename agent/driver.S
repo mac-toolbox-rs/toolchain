@@ -1,8 +1,8 @@
 ; The agent's device driver, ".RDbg": how a program reaches the agent.
 ;
 ; A program opens the driver by name (OpenDriver; an error means that the
-; agent is not installed) and makes Control calls on it; agent.c has the
-; calls. The Device Manager calls a driver's routines with the parameter
+; agent is not installed) and makes Control calls on it; src/control.rs has
+; the calls. The Device Manager calls a driver's routines with the parameter
 ; block in a0 and the device control entry in a1. A routine that was not
 ; called "immediately" ends through jIODone.
 	.text
@@ -41,7 +41,7 @@ drv_control:
 	move.l	%d1, %a1
 	jsr	(%a1)
 	bra	4f
-3:	jsr	agent_control                ; long agent_control(void *pb)
+3:	jsr	agent_control                ; agent_control(pb) (src/control.rs)
 4:
 	lea	(4, %sp), %sp
 	movem.l	(%sp)+, %a0-%a1
@@ -70,7 +70,7 @@ get_mem_fragment:
 	move.w	(%sp)+, %d0
 	rts
 
-; ---- The debugger stub's exception handlers (agent.c: stub_enter) ----
+; ---- The debugger stub's exception handlers (src/stub.rs: stub_enter) ----
 ;
 ; Each pushes its vector number and goes on to exc_common, which masks the
 ; interrupts, saves d0-d7 and a0-a6 under the exception frame and calls
@@ -155,3 +155,10 @@ stub_exit:
 	.globl	exc_vectors
 exc_vectors:
 	.long	exc_2, exc_3, exc_4, exc_5, exc_6, exc_7, exc_8, exc_9, exc_47
+; The PowerPC agent_control's routine descriptor, or 0 (src/loader.rs sets it).
+	.globl	agent_native
+agent_native:
+	.long	0
+; Where a bus error inside stub_copy goes back to (0: not in stub_copy).
+stub_recover_sp:
+	.long	0

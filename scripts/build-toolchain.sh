@@ -9,8 +9,8 @@
 #   --llvm  the LLVM that scripts/build-llvm.sh installed
 #   --out   the toolchain: a complete rustc sysroot (see below). Replaced if it exists.
 #   --work  scratch folder (default: DIR/build beside the sources)
-#   --agent the host agent that scripts/build-agent.sh built; without it, it is built here first
-#           (from --llvm and DIR/sdk, in seconds, before the hours of the compiler)
+#   --agent the host agent that scripts/build-agent.sh built; without it, it is built here (it
+#           is Rust: with the stage 1 compiler as soon as that is built, from --llvm and DIR/sdk)
 #
 # The result can be used as it is (`rustup toolchain link classic-mac OUT`); scripts/package.py
 # makes the downloads from it.
@@ -81,14 +81,9 @@ for t in python3 git meson ninja patch; do
 done
 mkdir -p "$work"
 
-# ---------------------------------------------------------------- 0. the host agent
-# A Mac program, built with the same clang and pef-ld as the C library (scripts/build-agent.sh).
-if [ -z "$agent" ]; then
-    say "host agent"
-    agent=$work/agent.bin
-    sh "$here/scripts/build-agent.sh" --llvm "$llvm" --sdk "$src/sdk" --out "$agent"
-fi
-python3 "$here/scripts/check-agent.py" "$agent" >/dev/null
+# ---------------------------------------------------------------- 0. the host agent, if given
+# (else it is built after the compiler, in 2.)
+[ -z "$agent" ] || python3 "$here/scripts/check-agent.py" "$agent" >/dev/null
 
 # ---------------------------------------------------------------- 1. the Rust sources
 # std's libc is the classic Mac OS fork. It goes inside the library folder: cargo hashes the
@@ -160,6 +155,16 @@ say "compiler (stage 1) for $HOST"
 (cd "$RUST" && ./x build --stage 1 library src/tools/rustdoc proc-macro-srv-cli)
 STAGE1=$work/rust/$HOST/stage1
 STAGE0=$work/rust/$HOST/stage0
+
+# The host agent: a Mac program in Rust (scripts/build-agent.sh), compiled by this stage 1
+# compiler with the core of its sysroot, and linked with the clang, pef-ld and SDK that the C
+# library is built with. It takes seconds, so it comes before the C library and std.
+if [ -z "$agent" ]; then
+    say "host agent"
+    agent=$work/agent.bin
+    sh "$here/scripts/build-agent.sh" --rustc "$STAGE1/bin/rustc" --llvm "$llvm" --sdk "$src/sdk" \
+        --out "$agent"
+fi
 
 say "toolchain in $out"
 rm -rf "$out"
