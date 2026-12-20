@@ -11,6 +11,7 @@
 #
 # CLASSIC_MAC_PROJECTS: the folder of the sibling repositories (default: this repository's parent).
 # The library (roms/, disks/) is its parent. Results go to target/smoke/ (OUT= names another).
+# MAC_RUN_WORK: the parent of the short work folder for QEMU's sockets (default /tmp).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 : "${CLASSIC_MAC_PROJECTS:=$(dirname "$here")}"
@@ -41,9 +42,9 @@ if [ -z "$programs" ]; then
 fi
 assets=""
 [ -d "$emulator" ] && assets="--emulator-dir $emulator"
-# QEMU's sockets live in the work folder: keep its path short.
-work=${TMPDIR:-/tmp}/mac-run-$$
-mkdir -p "$work"
+# QEMU's sockets live in the work folder, so keep its path short (macOS's TMPDIR is too long):
+# /tmp unless MAC_RUN_WORK names another parent.
+work=$(mktemp -d "${MAC_RUN_WORK:-/tmp}/mac-run.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 # shellcheck disable=SC2086
 python3 "$here/runner/mac-run" suite "$manifest" $programs $assets --library "$library" \
