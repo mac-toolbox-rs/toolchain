@@ -67,14 +67,22 @@ def make_macbinary(name, ftype, creator, data, rsrc, flags=0):
 
 
 def find_binary(path):
-    """cargo's runner passes target/<triple>/release/NAME (or NAME-<hash>); NAME.bin is beside it."""
+    """The .bin file of the program cargo's runner names: target/<triple>/release/NAME, or
+    release/examples/NAME, or NAME-<hash>.
+
+    NAME.bin is beside it, except for an example built with the target folder of cargo 1.101: the
+    linker cannot tell it from a program there, and writes release/NAME.bin. When both are there,
+    the one written last is the one that belongs to the program."""
     path = Path(path)
     if path.suffix == ".bin":
         return path
-    for candidate in (Path(str(path) + ".bin"), path.with_name(re.sub(r"-[0-9a-f]{16}$", "", path.name) + ".bin")):
-        if candidate.is_file():
-            return candidate
-    return path
+    folders = [path.parent]
+    if path.parent.name == "examples":
+        folders.append(path.parent.parent)
+    plain = re.sub(r"-[0-9a-f]{16}$", "", path.name)
+    names = dict.fromkeys([path.name, plain, plain.replace("-", "_")])
+    found = [c for c in (f / (n + ".bin") for f in folders for n in names) if c.is_file()]
+    return max(found, key=lambda c: c.stat().st_mtime_ns) if found else path
 
 
 def load(path):

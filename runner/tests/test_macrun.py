@@ -1,6 +1,7 @@
 """Unit tests of the runner's parts that need no emulator: `python3 -m unittest discover runner/tests`."""
 import hashlib
 import json
+import os
 import struct
 import sys
 import tempfile
@@ -316,7 +317,49 @@ class Builds(unittest.TestCase):
         cmd, _, env, _, _ = build.command_for(jobs["e"], m, tc, folder / "out", True)
         self.assertEqual((env["MAC_TOOLBOX_SMOKE"], env["X"]), ("1", "2"))
         cmd, _, env, _, _ = build.command_for(jobs["c"], m, tc, folder / "out", True)
-        self.assertEqual(cmd[-2:], ["--features", "coop"])
+        i = cmd.index("--features")
+        self.assertEqual(cmd[i + 1], "coop")
+        self.assertLess(i, cmd.index("--"))          # cargo's flags come before rustc's
+
+    def test_variants_that_differ_in_env_alone_are_built_again(self):
+        self.assertNotEqual(build.relink_flags(), build.relink_flags())
+
+    def test_an_example_is_found_in_either_layout_of_the_target_folder(self):
+        release = Path("/t/m68k-apple-macos/release")
+        self.assertEqual(build.places(release / "examples/a-b.bin"),
+                         [release / "examples/a-b.bin", release / "examples/a_b.bin",
+                          release / "a-b.bin", release / "a_b.bin"])
+        self.assertEqual(build.places(release / "hello.bin"), [release / "hello.bin"])
+
+
+class FindBinary(unittest.TestCase):
+    def setUp(self):
+        self.release = Path(tempfile.mkdtemp()) / "release"
+        (self.release / "examples").mkdir(parents=True)
+
+    def write(self, name, when):
+        path = self.release / name
+        path.write_bytes(b"")
+        os.utime(path, (when, when))
+        return path
+
+    def test_beside_the_program(self):
+        hello = self.write("hello.bin", 1)
+        self.assertEqual(program.find_binary(self.release / "hello"), hello)
+        self.assertEqual(program.find_binary(self.release / "hello-0123456789abcdef"), hello)
+
+    def test_an_example_in_either_layout_and_the_newest_of_both(self):
+        new = self.write("handles.bin", 2)
+        self.assertEqual(program.find_binary(self.release / "examples/handles"), new)
+        self.write("examples/handles.bin", 1)
+        self.assertEqual(program.find_binary(self.release / "examples/handles"), new)
+        old = self.write("examples/handles.bin", 3)
+        self.assertEqual(program.find_binary(self.release / "examples/handles"), old)
+
+    def test_a_program_that_is_not_there(self):
+        self.write("handles.bin", 1)
+        gone = self.release / "handles2"
+        self.assertEqual(program.find_binary(gone), gone)
 
 
 class Suites(unittest.TestCase):

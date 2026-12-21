@@ -84,6 +84,16 @@ def plan(manifest, machines=None, filt=None, exclude_tags=None):
     return [(base, cpu, build) for (base, cpu), build in jobs.items()]
 
 
+def relink_flags():
+    """Flags of the final crate that make cargo compile and link it every time.
+
+    Programs that share a target folder may differ only in link-time variables (MAC_STACK, ...),
+    which cargo does not see. A cfg that nothing reads, with a new value for each build, makes the
+    program out of date and leaves its dependencies alone, wherever cargo keeps its fingerprints
+    (the target folder's layout changed in cargo 1.101)."""
+    return ["--", "--cfg", f'mac_run_build="{time.time_ns()}"']
+
+
 def command_for(job, manifest, tc, out, offline):
     base, cpu, b = job
     target = manifestmod.TARGET[cpu]
@@ -116,43 +126,42 @@ def command_for(job, manifest, tc, out, offline):
         crate = (root / b["crate"]).resolve()
         name = b.get("bin") or package_name(crate)
         # one target folder per CPU and panic strategy, shared by the crates (std is built once with
-        # -Zbuild-std); link-time variables (MAC_STACK, ...) are not seen by cargo, so a program built
-        # with them is deleted first, which makes cargo link it again
+        # -Zbuild-std)
         target_dir = out / "target" / f"crates-{cpu}{'-unwind' if unwind else ''}"
         env["CARGO_TARGET_DIR"] = str(target_dir)
         produced = target_dir / target / "release" / f"{name}.bin"
-        cmd = tc.cargo + ["build", "--release", "--target", target] + flags + std_flags
+        cmd = tc.cargo + ["rustc", "--release", "--target", target, "--bin", name] + flags + std_flags
         if b.get("features"):
             cmd += ["--features", ",".join(b["features"])]
-        return cmd, crate, env, produced, target_dir / target / "release" / name
+        return cmd + relink_flags(), crate, env, produced, target_dir / target / "release" / name
     pkg, example = b["package"], b["example"]
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR") or out / "target" / f"ws-{cpu}")
     env["CARGO_TARGET_DIR"] = str(target_dir)
-    cmd = tc.cargo + ["build", "--release", "--target", target, "-p", pkg, "--example", example] + flags + std_flags
+    cmd = tc.cargo + ["rustc", "--release", "--target", target, "-p", pkg, "--example", example] + flags + std_flags
     if b.get("features"):
         cmd += ["--features", ",".join(b["features"])]
     produced = target_dir / target / "release" / "examples" / f"{example}.bin"
-    return cmd, workspace, env, produced, target_dir / target / "release" / "examples" / example
+    return cmd + relink_flags(), workspace, env, produced, target_dir / target / "release" / "examples" / example
+
+
+def places(produced):
+    """Where the linker may have written the program `produced`: it names the file after the crate
+    name ('-' -> '_'), and with the target folder of cargo 1.101 it cannot tell an example from a
+    program, so an example's file is in release/, not in release/examples/."""
+    folders = [produced.parent]
+    if produced.parent.name == "examples":
+        folders.append(produced.parent.parent)
+    names = dict.fromkeys([produced.name, produced.name.replace("-", "_")])
+    return [folder / name for folder in folders for name in names]
 
 
 def run_build(job, manifest, tc, out, logs, offline):
     base, cpu, b = job
     cmd, cwd, env, produced, linked = command_for(job, manifest, tc, out, offline)
     log = logs / f"{base}-{cpu}.log"
-    # Programs that share a target folder may differ only in link-time variables (MAC_STACK, ...),
-    # which cargo does not see: forget the crate's own fingerprint, so cargo compiles and links it
-    # again (std and the dependencies stay built).
-    if "crate" in b:
-        pkg = package_name((manifest["root"] / b["crate"]).resolve())
-        for fp in (Path(linked).parent / ".fingerprint").glob(f"{pkg}-*"):
-            shutil.rmtree(fp, ignore_errors=True)
-    elif "example" in b:
-        # only the example's own fingerprint (variants of one example differ in env alone)
-        for fp in (Path(linked).parent.parent / ".fingerprint").glob(f"{b['package']}-*"):
-            if (fp / f"example-{b['example']}").exists():
-                shutil.rmtree(fp, ignore_errors=True)
     if "cmd" not in b:                  # (a command's output is left to it: cargo may find it fresh)
-        produced.unlink(missing_ok=True)
+        for path in places(produced):
+            path.unlink(missing_ok=True)
     started = time.monotonic()
     with open(log, "w") as handle:
         handle.write(f"cd {cwd}\n" + " ".join(f"{k}={v}" for k, v in env.items()) + "\n" + " ".join(cmd) + "\n\n")
@@ -160,8 +169,7 @@ def run_build(job, manifest, tc, out, logs, offline):
         done = subprocess.run(cmd, cwd=cwd, env=dict(os.environ, **env), stdout=handle, stderr=subprocess.STDOUT)
     seconds = round(time.monotonic() - started, 1)
     target = out / f"{base}-{cpu}.bin"
-    if not produced.is_file():          # the linker names the file after the crate name: '-' -> '_'
-        produced = produced.with_name(produced.name.replace("-", "_"))
+    produced = next((path for path in places(produced) if path.is_file()), produced)
     if done.returncode == 0 and produced.is_file():
         shutil.copyfile(produced, target)
         return {"base": base, "cpu": cpu, "ok": True, "seconds": seconds, "log": str(log)}

@@ -146,8 +146,14 @@ def glob_escape(text):
     return re.sub(r"([*?\[])", r"[\1]", text)
 
 
+def part_file(target):
+    """Where `target` is written before it gets its name: each process has its own, so that two
+    runs that fill the same cache do not write into one file."""
+    return Path(f"{target}.{os.getpid()}.part")
+
+
 def download(url, target, tries=3):
-    tmp = Path(str(target) + ".part")
+    tmp = part_file(target)
     for attempt in range(tries):
         try:
             with urllib.request.urlopen(url, timeout=60) as response, open(tmp, "wb") as out:
@@ -230,7 +236,7 @@ def fetch(source, cache, lock=None, header=None, check=True, log=print):
 
 def assemble(source, chunks, size, total, out):
     """Writes the volume from its chunks, each checked against its name (8 fetched at a time)."""
-    tmp = Path(str(out) + ".part")
+    tmp = part_file(out)
     names = sorted(set(c for c in chunks if c))
 
     def get(name):
