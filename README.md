@@ -136,7 +136,7 @@ share/doc/classic-mac                BUILD-INFO.txt (the commits it was built fr
 | libc crate | [mac-toolbox-rs/libc](https://github.com/mac-toolbox-rs/libc) | a classic Mac OS module |
 | LLVM, clang, lld | [mac-toolbox-rs/llvm](https://github.com/mac-toolbox-rs/llvm), a fork of [clang-retro/llvm](https://github.com/clang-retro/llvm) | the native linkers `pef-ld` and `code-ld`, on clang-retro's 68k and PowerPC Mac targets |
 | Mac SDK | [mac-toolbox-rs/mac-sdk](https://github.com/mac-toolbox-rs/mac-sdk), a fork of [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk) | C library changes the standard library needs |
-| picolibc | [clang-retro/picolibc](https://github.com/clang-retro/picolibc) | |
+| picolibc | [mac-toolbox-rs/picolibc](https://github.com/mac-toolbox-rs/picolibc) | a fork of clang-retro/picolibc with one fix (data written after `fflush(NULL)`) |
 
 `agent/` is the host agent's source, in Rust (a `no_std` crate, with its driver header and
 exception entries in assembly); `scripts/build-agent.sh` builds it with the toolchain's rustc
