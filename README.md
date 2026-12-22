@@ -102,7 +102,7 @@ It is a system extension for the Mac ("Rust Host Agent", about 9 KB, for 68k Mac
 Macintoshes alike) through which a program's standard output, error and input and its exit
 status reach a computer on the Mac's modem port. A program needs nothing for it: its C library
 calls the agent when it is there and uses its own console otherwise (the calls are the SDK's
-`runtime/libc/hostcon.c`; `sources.env` names a81355b, which has it). The file is MacBinary;
+`runtime/libc/hostcon.c`; the SDK commit that `sources.env` names has it). The file is MacBinary;
 copy it to the Mac decoded, for example onto a disk image with hfsutils
 (`hcopy -m agent.bin ":System Folder:Extensions:Rust Host Agent"`) or with a MacBinary-aware
 transfer, put it in the Extensions folder (System 7 and later) or the System Folder (earlier

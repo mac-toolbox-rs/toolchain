@@ -69,7 +69,7 @@ Driver: that works at any interrupt level, and Mac OS 9's Serial Driver does not
 Install it in the Extensions folder (System 7 and later) or in the System Folder (before). The
 host's side is, for now, the prototype `toolchain-macos9/test-programs/rust-std/tools/mac-run.py`,
 a runner for `cargo run`; that folder's README ("cargo run and the host agent") has how it is
-used. `sources.env` names mac-sdk a81355b, which has `runtime/libc/hostcon.c`, so programs built
+used. The mac-sdk commit that `sources.env` names has `runtime/libc/hostcon.c`, so programs built
 with the toolchain call the agent.
 
 ## Sizes
