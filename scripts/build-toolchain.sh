@@ -273,14 +273,10 @@ clib=$work/clib
       sh "$cs/runtime/build-libc.sh" "$clib/gc" > "$work/clib-libc.log" 2>&1 ||
       { cat "$work/clib-libc.log" >&2; exit 1; } )
 
-# LLVM's libunwind (the SDK's runtime/build-libstdcxx.sh recipe), with patches/libunwind. A
-# program links it only when rustc asks for -lunwind (panic=unwind).
+# LLVM's libunwind (the SDK's runtime/build-libstdcxx.sh recipe), unchanged: the end of the unwind
+# at a frame that does not step (tbtable) is in the LLVM fork. A program links it only when rustc
+# asks for -lunwind (panic=unwind).
 say "libunwind.a for both CPUs"
-for pf in "$here"/patches/libunwind/*.patch; do
-    [ -f "$pf" ] || continue
-    patch -s -p1 -N -d "$work/llvm-src/libunwind" <"$pf"
-    echo "  libunwind: applied $(basename "$pf")" >> "$info"
-done
 umap="-ffile-prefix-map=$work/llvm-src=/clang-retro-llvm -ffile-prefix-map=$cs=/clang-retro-mac-sdk -ffile-prefix-map=$clib=/clib"
 for cpu in m68k ppc; do
     case $cpu in

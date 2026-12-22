@@ -144,9 +144,9 @@ exception entries in assembly); `scripts/build-agent.sh` builds it with the tool
 one.
 
 `linker/` is the linker driver, a Rust port of `tools/mac_link.py` of mac-toolbox-rs (which
-also links from a source tree of the SDK and for A/UX). `patches/` holds the changes applied
-to copies of the SDK (`patches/clib`; there are no clib patches at present) and of LLVM's libunwind
-(`patches/libunwind`) while the C library is built.
+also links from a source tree of the SDK and for A/UX). A patch in `patches/clib` is applied to a
+copy of the SDK while the C library is built; there are none at present, because the changes are in
+the forks.
 
 ## Building it yourself
 
