@@ -30,12 +30,19 @@
          unsafe {
              cmd.pre_exec(move || {
                  set_cloexec(read, false)?;
-@@ -440,7 +448,7 @@
-             if state.consumer_done {
-                 break;
+@@ -447,6 +455,15 @@
+                 // return an error, but on other platforms it may not. In
+                 // that sense we don't actually know if this will succeed or
+                 // not!
++                #[cfg(target_os = "macosclassic")]
++                {
++                    // The libc crate does not declare it for classic Mac OS yet.
++                    extern "C" {
++                        fn pthread_kill(thread: libc::pthread_t, sig: c_int) -> c_int;
++                    }
++                    pthread_kill(self.thread.as_pthread_t() as _, libc::SIGUSR1);
++                }
++                #[cfg(not(target_os = "macosclassic"))]
+                 libc::pthread_kill(self.thread.as_pthread_t() as _, libc::SIGUSR1);
              }
--            #[cfg(not(miri))]
-+            #[cfg(not(any(miri, target_os = "macosclassic")))]
-             unsafe {
-                 // Ignore the return value here of `pthread_kill`,
-                 // apparently on OSX if you kill a dead thread it will
+             state = self

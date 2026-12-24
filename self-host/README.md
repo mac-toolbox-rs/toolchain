@@ -14,6 +14,7 @@ cd socket2-0.6.4 && patch -p1 < .../self-host/cargo/socket2-0.6.4.patch
 - `rustc/`: the crates that rustc links. `rust-experiment.patch` has the shortcuts in rustc that are not fit for the fork:
   a fixed sysroot (`/Macintosh HD/std-test/sysroot`), `rustc_driver` as an rlib, arguments from a file, and the console
   functions `host_begin` and `host_end`, which are not here.
+  `jobserver` (here and in `cargo/`) needs the C library's `pthread_kill`, from https://github.com/mac-toolbox-rs/mac-sdk/pull/10.
 - `cargo/`: cargo 0.101.0 with libgit2, SQLite, and curl over rustls and HTTP/2. `manifest.py` writes its `Cargo.toml`,
   with the patched crates. `cargo-0.101.0.patch` is a test program: it takes its command from
   `/Macintosh HD/std-test/commands.txt`. It has no SSH.
