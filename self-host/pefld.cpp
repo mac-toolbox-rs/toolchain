@@ -2,6 +2,9 @@
 // it becomes the application: its data, its resource fork and its Finder information.
 #include "lld/Common/Driver.h"
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/Support/Allocator.h"
+#include "llvm/Support/CommandLine.h"
+#include "llvm/Support/Error.h"
 #include "llvm/Support/raw_ostream.h"
 #include <fcntl.h>
 #include <macfile.h>
@@ -10,40 +13,56 @@
 #include <vector>
 LLD_HAS_DRIVER(pef)
 
-static bool put(const std::string &path, const unsigned char *p, size_t n) {
-  int fd = open(path.c_str(), O_WRONLY | O_TRUNC);
-  if (fd < 0) return false;
+// Copy n bytes from one place to another, in the same file or in two. A piece at a time: a program
+// can be larger than the memory that the link has left.
+static bool copy(int from, off_t at, int to, off_t pos, size_t n) {
+  std::vector<unsigned char> buf(256 << 10);
   while (n) {
-    ssize_t k = write(fd, p, n);
-    if (k <= 0) { close(fd); return false; }
-    p += k; n -= k;
+    if (lseek(from, at, SEEK_SET) < 0) return false;
+    ssize_t k = read(from, buf.data(), n < buf.size() ? n : buf.size());
+    if (k <= 0 || lseek(to, pos, SEEK_SET) < 0) return false;
+    for (ssize_t w = 0; w < k;) {
+      ssize_t m = write(to, buf.data() + w, k - w);
+      if (m <= 0) return false;
+      w += m;
+    }
+    at += k; pos += k; n -= k;
   }
-  return close(fd) == 0;
+  return true;
 }
 
 static bool unpack(const std::string &path) {
-  std::vector<unsigned char> b;
-  int fd = open(path.c_str(), O_RDONLY);
+  int fd = open(path.c_str(), O_RDWR);
   if (fd < 0) return false;
+  unsigned char b[128];
   off_t size = lseek(fd, 0, SEEK_END);
   lseek(fd, 0, SEEK_SET);
-  b.resize(size);
-  size_t at = 0;
-  for (ssize_t k; at < b.size() && (k = read(fd, b.data() + at, b.size() - at)) > 0;) at += k;
-  close(fd);
-  if (at != b.size() || at < 128 || b[0] || !b[1] || b[1] > 63 || b[74] || b[82]) return false;
+  if (read(fd, b, 128) != 128 || b[0] || !b[1] || b[1] > 63 || b[74] || b[82]) { close(fd); return false; }
   auto u32 = [&](size_t i) { return size_t(b[i]) << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]; };
   size_t data = u32(83), rsrc = u32(87), from = 128 + ((data + 127) & ~size_t(127));
-  if (from + rsrc > b.size()) return false;
+  bool ok = off_t(from + rsrc) <= size;
+  int res = ok ? open((path + "/..namedfork/rsrc").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666) : -1;
+  ok = res >= 0 && copy(fd, from, res, 0, rsrc);
+  if (res >= 0 && close(res)) ok = false;
+  // The data fork moves down over the header.
+  ok = ok && copy(fd, 128, fd, 0, data) && ftruncate(fd, data) == 0;
+  if (close(fd)) ok = false;
   unsigned char info[16] = {};
   memcpy(info, &b[65], 8);
-  return put(path, &b[128], data) && put(path + "/..namedfork/rsrc", &b[from], rsrc) &&
-         mac_set_finder_info(path.c_str(), info) == 0;
+  return ok && mac_set_finder_info(path.c_str(), info) == 0;
 }
 
 int main(int argc, char **argv) {
   if (argc > 2 && llvm::StringRef(argv[1]) == "-flavor") { argv[2] = argv[0]; argv += 2; argc -= 2; }
-  std::vector<const char *> args(argv, argv + argc);
+  // rustc puts a long command line into a file (@file). Read it here: the output's name is in it.
+  llvm::BumpPtrAllocator alloc;
+  llvm::SmallVector<const char *, 0> full(argv, argv + argc);
+  llvm::cl::ExpansionContext files(alloc, llvm::cl::TokenizeGNUCommandLine);
+  if (llvm::Error e = files.expandResponseFiles(full)) {
+    llvm::errs() << "pef-ld: error: " << llvm::toString(std::move(e)) << "\n";
+    return 1;
+  }
+  std::vector<const char *> args(full.begin(), full.end());
   std::string host;
   if (llvm::is_contained(llvm::map_range(args, [](const char *x) { return llvm::StringRef(x); }), "--shared")) {
     // A macro crate is a plug-in of rustc: it uses rustc's C library, and has no start-up code.
@@ -65,9 +84,9 @@ int main(int argc, char **argv) {
   bool ok = lld::pef::link(args, llvm::outs(), llvm::errs(), false, false);
   std::string out;
   bool shared = false;
-  for (int i = 1; i < argc; i++) {
-    if (llvm::StringRef(argv[i]) == "-o" && i + 1 < argc) out = argv[i + 1];
-    if (llvm::StringRef(argv[i]) == "--shared") shared = true;
+  for (size_t i = 1; i < full.size(); i++) {
+    if (llvm::StringRef(full[i]) == "-o" && i + 1 < full.size()) out = full[i + 1];
+    if (llvm::StringRef(full[i]) == "--shared") shared = true;
   }
   if (ok && !shared && !out.empty() && !unpack(out)) {
     llvm::errs() << "pef-ld: error: cannot make the application " << out << "\n";
