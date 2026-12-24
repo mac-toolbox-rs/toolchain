@@ -1,0 +1,10 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -158,6 +158,7 @@
+     "l4re",
+     "linux",
+     "macos",
++    "macosclassic",
+     "netbsd",
+     "none",
+     "openbsd",

@@ -1,0 +1,52 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -53,10 +53,10 @@
+ [target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos"))'.dev-dependencies.expectrl]
+ version = "0.7.0"
+ 
+-[target."cfg(unix)".dependencies.parking_lot]
++[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies.parking_lot]
+ version = "0.12.4"
+ 
+-[target."cfg(unix)".dependencies.rustix]
++[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies.rustix]
+ version = "1.1.2"
+ features = ["termios"]
+ 
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -12,10 +12,10 @@
+ 
+ ///
+ pub mod unix;
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_os = "macosclassic")))]
+ use unix::imp;
+ 
+-#[cfg(not(unix))]
++#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
+ mod imp {
+     use crate::{Error, Options};
+ 
+--- a/src/types.rs
++++ b/src/types.rs
+@@ -13,7 +13,7 @@
+         crate::unix::TTY_PATH
+     )]
+     TtyIo(#[from] std::io::Error),
+-    #[cfg(unix)]
++    #[cfg(all(unix, not(target_os = "macosclassic")))]
+     #[error("Failed to obtain or set terminal configuration")]
+     TerminalConfiguration(#[from] rustix::io::Errno),
+ }
+--- a/src/unix.rs
++++ b/src/unix.rs
+@@ -1,7 +1,7 @@
+ /// The path to the default TTY on linux
+ pub const TTY_PATH: &str = "/dev/tty";
+ 
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_os = "macosclassic")))]
+ pub(crate) mod imp {
+     use std::{
+         fs::File,

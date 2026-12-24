@@ -1,0 +1,88 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -88,9 +88,6 @@
+ [dev-dependencies.doc-comment]
+ version = "0.3"
+ 
+-[target.'cfg(any(unix, target_os = "wasi"))'.dependencies.rustix]
+-version = "1.1.4"
+-features = ["fs"]
+ 
+ [target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies.getrandom]
+ version = ">=0.3.0, <0.5"
+--- a/src/file/imp/unix.rs
++++ b/src/file/imp/unix.rs
+@@ -5,10 +5,7 @@
+ use crate::util;
+ use std::path::Path;
+ 
+-use {
+-    rustix::fs::{rename, unlink},
+-    std::fs::hard_link,
+-};
++use std::fs::{hard_link, remove_file as unlink, rename};
+ 
+ pub fn create_named(
+     path: &Path,
+@@ -43,28 +40,7 @@
+     Ok(f)
+ }
+ 
+-#[cfg(target_os = "linux")]
+ pub fn create(dir: &Path) -> io::Result<File> {
+-    use rustix::{fs::OFlags, io::Errno};
+-    use std::os::unix::fs::OpenOptionsExt;
+-    OpenOptions::new()
+-        .read(true)
+-        .write(true)
+-        .custom_flags(OFlags::TMPFILE.bits() as i32) // do not mix with `create_new(true)`
+-        .open(dir)
+-        .or_else(|e| {
+-            match Errno::from_io_error(&e) {
+-                // These are the three "not supported" error codes for O_TMPFILE.
+-                Some(Errno::OPNOTSUPP) | Some(Errno::ISDIR) | Some(Errno::NOENT) => {
+-                    create_unix(dir)
+-                }
+-                _ => Err(e),
+-            }
+-        })
+-}
+-
+-#[cfg(not(target_os = "linux"))]
+-pub fn create(dir: &Path) -> io::Result<File> {
+     create_unix(dir)
+ }
+ 
+@@ -80,9 +56,10 @@
+ 
+ pub fn reopen(file: &File, path: &Path) -> io::Result<File> {
+     let new_file = OpenOptions::new().read(true).write(true).open(path)?;
+-    let old_meta = rustix::fs::fstat(file)?;
+-    let new_meta = rustix::fs::fstat(&new_file)?;
+-    if old_meta.st_dev != new_meta.st_dev || old_meta.st_ino != new_meta.st_ino {
++    use std::os::unix::fs::MetadataExt;
++    let old_meta = file.metadata()?;
++    let new_meta = new_file.metadata()?;
++    if old_meta.dev() != new_meta.dev() || old_meta.ino() != new_meta.ino() {
+         return Err(io::Error::new(
+             io::ErrorKind::NotFound,
+             "original tempfile has been replaced",
+@@ -97,17 +74,7 @@
+     } else {
+         // On Linux, apple and redox operating systems, use `renameat_with` to avoid overwriting an
+         // existing name, if the kernel and the filesystem support it.
+-        #[cfg(any(
+-            target_os = "android",
+-            target_os = "linux",
+-            target_os = "macos",
+-            target_os = "ios",
+-            target_os = "tvos",
+-            target_os = "visionos",
+-            target_os = "watchos",
+-            target_os = "redox",
+-        ))]
+-        {
++        #[cfg(any())]        {
+             use rustix::fs::{renameat_with, RenameFlags, CWD};
+             use rustix::io::Errno;
+             use std::sync::atomic::{AtomicBool, Ordering::Relaxed};

@@ -1,0 +1,23 @@
+--- a/src/backends/macosclassic.rs
++++ b/src/backends/macosclassic.rs
+@@ -0,0 +1,8 @@
++use crate::Error;
++use core::{ffi::c_void, mem::MaybeUninit};
++pub use crate::util::{inner_u32, inner_u64};
++unsafe extern "C" { fn arc4random_buf(p: *mut c_void, n: usize); }
++pub fn fill_inner(dest: &mut [MaybeUninit<u8>]) -> Result<(), Error> {
++    unsafe { arc4random_buf(dest.as_mut_ptr().cast(), dest.len()) };
++    Ok(())
++}
+--- a/src/backends.rs
++++ b/src/backends.rs
+@@ -119,6 +119,9 @@
+     ))] {
+         mod getrandom;
+         pub use getrandom::*;
++    } else if #[cfg(target_os = "macosclassic")] {
++        mod macosclassic;
++        pub use macosclassic::*;
+     } else if #[cfg(target_os = "solaris")] {
+         mod solaris;
+         pub use solaris::*;

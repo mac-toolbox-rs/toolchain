@@ -1,0 +1,90 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -114,8 +114,16 @@
+ ]
+ default-features = false
+ 
+-[dependencies.rustls-platform-verifier]
++[target.'cfg(not(target_os = "macosclassic"))'.dependencies.rustls-platform-verifier]
+ version = "0.7"
++
++# Classic Mac OS has no certificate store and no assembly for ring or aws-lc:
++# Mozilla's roots, built in, and the RustCrypto algorithms.
++[target.'cfg(target_os = "macosclassic")'.dependencies.webpki-roots]
++version = "1"
++
++[target.'cfg(target_os = "macosclassic")'.dependencies.rustls-rustcrypto]
++version = "0.0.2-alpha"
+ 
+ [dependencies.webpki]
+ version = "0.103"
+--- a/build.rs
++++ b/build.rs
+@@ -14,6 +14,8 @@
+     let rustls_crypto_provider = {
+         if cfg!(all(feature = "ring", not(feature = "aws-lc-rs"))) {
+             "ring"
++        } else if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macosclassic") {
++            "rustcrypto"
+         } else {
+             "aws-lc-rs"
+         }
+--- a/src/crypto_provider.rs
++++ b/src/crypto_provider.rs
+@@ -617,6 +617,11 @@
+         return Some(ring::default_provider());
+     }
+ 
++    #[cfg(all(target_os = "macosclassic", not(any(feature = "ring", feature = "aws-lc-rs"))))]
++    {
++        return Some(rustls_rustcrypto::provider());
++    }
++
+     // Both features activated - no clear default provider based on
+     // crate features.
+     #[allow(unreachable_code)]
+--- a/src/verifier.rs
++++ b/src/verifier.rs
+@@ -711,7 +711,7 @@
+                 Some(provider) => provider,
+                 None => return rustls_result::NoDefaultCryptoProvider,
+             };
+-            let verifier = match rustls_platform_verifier::Verifier::new(provider) {
++            let verifier = match platform_verifier(provider) {
+                 Ok(v) => v,
+                 Err(e) => return error::map_error(e),
+             };
+@@ -766,7 +766,7 @@
+             *verifier_out = core::ptr::null_mut();
+             let provider = try_clone_arc!(provider);
+             let verifier: Arc<dyn ServerCertVerifier> =
+-                match rustls_platform_verifier::Verifier::new(provider) {
++                match platform_verifier(provider) {
+                     Ok(v) => Arc::new(v),
+                     Err(e) => return error::map_error(e),
+                 };
+@@ -785,5 +785,24 @@
+         ffi_panic_boundary! {
+             free_box(verifier);
+         }
++    }
++}
++
++#[cfg(not(target_os = "macosclassic"))]
++fn platform_verifier(
++    provider: Arc<rustls::crypto::CryptoProvider>,
++) -> Result<rustls_platform_verifier::Verifier, rustls::Error> {
++    rustls_platform_verifier::Verifier::new(provider)
++}
++
++/// Classic Mac OS has no certificate store: the platform's roots are Mozilla's, built in.
++#[cfg(target_os = "macosclassic")]
++fn platform_verifier(
++    provider: Arc<rustls::crypto::CryptoProvider>,
++) -> Result<WebPkiServerVerifier, rustls::Error> {
++    let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
++    match WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider).build() {
++        Ok(verifier) => Ok(Arc::into_inner(verifier).expect("a new verifier has one owner")),
++        Err(e) => Err(rustls::Error::General(e.to_string())),
+     }
+ }

@@ -1,0 +1,41 @@
+--- a/src/unix.rs
++++ b/src/unix.rs
+@@ -80,8 +80,13 @@
+         #[cfg(not(target_os = "linux"))]
+         {
+             cvt(libc::pipe(pipes.as_mut_ptr()))?;
+-            drop(set_cloexec(pipes[0], true));
+-            drop(set_cloexec(pipes[1], true));
++            // Classic Mac OS has no fork, and so no code in the child that could undo this
++            // (configure): every child gets the pipe.
++            #[cfg(not(target_os = "macosclassic"))]
++            {
++                drop(set_cloexec(pipes[0], true));
++                drop(set_cloexec(pipes[1], true));
++            }
+         }
+ 
+         Ok(Client::from_fds(pipes[0], pipes[1]))
+@@ -355,8 +360,11 @@
+         // we'll configure the read/write file descriptors to *not* be
+         // cloexec, so they're inherited across the exec and specified as
+         // integers through `string_arg` above.
+-        let read = self.read.as_raw_fd();
+-        let write = self.write.as_raw_fd();
++        #[cfg(target_os = "macosclassic")]
++        let _ = cmd;
++        #[cfg(not(target_os = "macosclassic"))]
++        let (read, write) = (self.read.as_raw_fd(), self.write.as_raw_fd());
++        #[cfg(not(target_os = "macosclassic"))]
+         unsafe {
+             cmd.pre_exec(move || {
+                 set_cloexec(read, false)?;
+@@ -440,7 +448,7 @@
+             if state.consumer_done {
+                 break;
+             }
+-            #[cfg(not(miri))]
++            #[cfg(not(any(miri, target_os = "macosclassic")))]
+             unsafe {
+                 // Ignore the return value here of `pthread_kill`,
+                 // apparently on OSX if you kill a dead thread it will

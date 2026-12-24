@@ -1,0 +1,57 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -80,9 +80,6 @@
+ [dev-dependencies.doc-comment]
+ version = "0.3"
+ 
+-[target.'cfg(any(unix, target_os = "wasi"))'.dependencies.rustix]
+-version = "1.0.0"
+-features = ["fs"]
+ 
+ [target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies.getrandom]
+ version = "0.3.0"
+--- a/src/file/imp/unix.rs
++++ b/src/file/imp/unix.rs
+@@ -5,11 +5,7 @@
+ use crate::util;
+ use std::path::Path;
+ 
+-#[cfg(not(target_os = "redox"))]
+-use {
+-    rustix::fs::{rename, unlink},
+-    std::fs::hard_link,
+-};
++use std::fs::{hard_link, remove_file as unlink, rename};
+ 
+ pub fn create_named(
+     path: &Path,
+@@ -113,15 +109,7 @@
+     } else {
+         // On Linux and apple operating systems, use `renameat_with` to avoid overwriting an
+         // existing name, if the kernel and the filesystem support it.
+-        #[cfg(any(
+-            target_os = "android",
+-            target_os = "linux",
+-            target_os = "macos",
+-            target_os = "ios",
+-            target_os = "tvos",
+-            target_os = "visionos",
+-            target_os = "watchos",
+-        ))]
++        #[cfg(any())]
+         {
+             use rustix::fs::{renameat_with, RenameFlags, CWD};
+             use rustix::io::Errno;
+@@ -149,12 +137,6 @@
+     Ok(())
+ }
+ 
+-#[cfg(target_os = "redox")]
+-pub fn persist(_old_path: &Path, _new_path: &Path, _overwrite: bool) -> io::Result<()> {
+-    // XXX implement when possible
+-    use rustix::io::Errno;
+-    Err(Errno::NOSYS.into())
+-}
+ 
+ pub fn keep(_: &Path) -> io::Result<()> {
+     Ok(())

@@ -1,0 +1,61 @@
+--- a/build.rs
++++ b/build.rs
+@@ -217,7 +217,12 @@
+ 
+     features.push_str("#ifndef INCLUDE_features_h\n");
+     features.push_str("#define INCLUDE_features_h\n");
+-    features.push_str("#define GIT_THREADS 1\n");
++    // Classic Mac OS: the C library has no reader-writer locks and no mmap.
++    if target.contains("macos9") {
++        cfg.define("NO_MMAP", None);
++    } else {
++        features.push_str("#define GIT_THREADS 1\n");
++    }
+     features.push_str("#define GIT_TRACE 1\n");
+     features.push_str("#define GIT_HTTPPARSER_BUILTIN 1\n");
+ 
+@@ -233,7 +238,7 @@
+         features.push_str("#define GIT_IO_SELECT 1\n");
+     }
+ 
+-    if target.contains("apple") {
++    if (target.contains("apple") && !target.contains("macos9")) {
+         features.push_str("#define GIT_USE_STAT_MTIMESPEC 1\n");
+     } else {
+         features.push_str("#define GIT_USE_STAT_MTIM 1\n");
+@@ -258,7 +263,7 @@
+ 
+         if windows {
+             features.push_str("#define GIT_WINHTTP 1\n");
+-        } else if target.contains("apple") {
++        } else if (target.contains("apple") && !target.contains("macos9")) {
+             features.push_str("#define GIT_SECURE_TRANSPORT 1\n");
+         } else {
+             features.push_str("#define GIT_OPENSSL 1\n");
+@@ -281,7 +286,7 @@
+         if windows {
+             features.push_str("#define GIT_SHA256_WIN32 1\n");
+             cfg.file("libgit2/src/util/hash/win32.c");
+-        } else if target.contains("apple") {
++        } else if (target.contains("apple") && !target.contains("macos9")) {
+             features.push_str("#define GIT_SHA256_COMMON_CRYPTO 1\n");
+             cfg.file("libgit2/src/util/hash/common_crypto.c");
+         } else {
+@@ -298,7 +303,7 @@
+         cfg.include(path);
+     }
+ 
+-    if target.contains("apple") {
++    if (target.contains("apple") && !target.contains("macos9")) {
+         features.push_str("#define GIT_USE_ICONV 1\n");
+     }
+ 
+@@ -318,7 +323,7 @@
+         println!("cargo:rustc-link-lib=advapi32");
+     }
+ 
+-    if target.contains("apple") {
++    if (target.contains("apple") && !target.contains("macos9")) {
+         println!("cargo:rustc-link-lib=iconv");
+         println!("cargo:rustc-link-lib=framework=Security");
+         println!("cargo:rustc-link-lib=framework=CoreFoundation");

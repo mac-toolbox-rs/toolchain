@@ -1,0 +1,188 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -66,10 +66,6 @@
+ 
+ [dependencies.blake3]
+ version = "1.5.0"
+-features = [
+-    "rayon",
+-    "mmap",
+-]
+ 
+ [dependencies.camino]
+ version = "1.0.4"
+@@ -82,7 +78,6 @@
+ features = [
+     "derive",
+     "env",
+-    "wrap_help",
+ ]
+ 
+ [dependencies.clap_mangen]
+@@ -173,22 +168,12 @@
+ version = "1.0.0"
+ features = ["v4"]
+ 
+-[dev-dependencies.clap_complete]
+-version = "=4.5.48"
+ 
+-[dev-dependencies.executable-path]
+-version = "1.0.0"
+ 
+-[dev-dependencies.pretty_assertions]
+-version = "1.0.0"
+ 
+-[dev-dependencies.temptree]
+-version = "0.2.0"
+ 
+-[dev-dependencies.which]
+-version = "8.0.0"
+ 
+-[target."cfg(unix)".dependencies.nix]
++[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies.nix]
+ version = "0.30.1"
+ features = [
+     "signal",
+@@ -234,3 +219,16 @@
+ [profile.release]
+ lto = true
+ codegen-units = 1
++
++[[bin]]
++name = "just-mac-test"
++path = "src/bin_mac.rs"
++
++[workspace]
++
++[patch.crates-io]
++libc = { path = "../libc" }
++getrandom = { path = "../../rcrates/getrandom-0.3.3" }
++tempfile = { path = "../../rcrates/tempfile-3.23.0" }
++target = { path = "../../rcrates/target-2.1.0" }
++dirs-sys = { path = "../../rcrates/dirs-sys-0.5.0" }
+--- /dev/null
++++ b/src/bin_mac.rs
+@@ -0,0 +1,46 @@
++// Runs a few just commands on Mac OS 9; the output goes to std-result.txt.
++use std::{ffi::OsString, fs::File, io::Write, sync::Mutex, time::Instant};
++
++const DIR: &str = "/Macintosh HD/std-test";
++static OUT: Mutex<Option<File>> = Mutex::new(None);
++
++#[unsafe(no_mangle)]
++extern "C" fn __mac_console_close() {}
++
++#[unsafe(no_mangle)]
++unsafe extern "C" fn __mac_console_write(buf: *const u8, n: usize) {
++  if let Some(file) = OUT.lock().unwrap().as_mut() {
++    let _ = file.write_all(unsafe { std::slice::from_raw_parts(buf, n) });
++    let _ = file.sync_all();
++  }
++}
++
++#[unsafe(no_mangle)]
++extern "C" fn __mac_console_read(_buf: *mut u8, _n: usize) -> isize {
++  0
++}
++
++fn main() {
++  *OUT.lock().unwrap() = File::create(format!("{DIR}/std-result.txt")).ok();
++  std::env::set_current_dir(DIR).unwrap();
++  for line in [
++    "--version",
++    "--list",
++    "--summary",
++    "--evaluate",
++    "--dry-run build",
++    "--set target hello --dry-run link",
++    "--dry-run info",
++    "--show compile",
++    "nosuch",
++    "compile",
++  ] {
++    println!("$ just {line}");
++    let start = Instant::now();
++    let args = ["just"].into_iter().chain(line.split(' ')).map(OsString::from);
++    let result = just::run(args);
++    println!("[{result:?}, {:.3} s]\n", start.elapsed().as_secs_f64());
++  }
++  println!("pool_free");
++  std::io::stdout().flush().unwrap();
++}
+--- a/src/function.rs
++++ b/src/function.rs
+@@ -164,8 +164,8 @@
+ fn blake3_file(context: Context, path: &str) -> FunctionResult {
+   let path = context.execution_context.working_directory().join(path);
+   let mut hasher = blake3::Hasher::new();
+-  hasher
+-    .update_mmap_rayon(&path)
++  fs::File::open(&path)
++    .and_then(|file| hasher.update_reader(file).map(|_| ()))
+     .map_err(|err| format!("Failed to hash `{}`: {err}", path.display()))?;
+   Ok(hasher.finalize().to_string())
+ }
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -269,7 +269,7 @@
+ mod show_whitespace;
+ mod signal;
+ mod signal_handler;
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_os = "macosclassic")))]
+ mod signals;
+ mod source;
+ mod string_delimiter;
+--- a/src/platform/unix.rs
++++ b/src/platform/unix.rs
+@@ -47,6 +47,13 @@
+       .ok_or_else(|| String::from("Error getting current directory: unicode decode error"))
+   }
+ 
++  // Classic Mac OS sends no signals to a program.
++  #[cfg(target_os = "macosclassic")]
++  fn install_signal_handler<T: Fn(Signal) + Send + 'static>(_handler: T) -> RunResult<'static> {
++    Ok(())
++  }
++
++  #[cfg(not(target_os = "macosclassic"))]
+   fn install_signal_handler<T: Fn(Signal) + Send + 'static>(handler: T) -> RunResult<'static> {
+     let signals = crate::signals::Signals::new()?;
+ 
+--- a/src/signal.rs
++++ b/src/signal.rs
+@@ -84,7 +84,7 @@
+   }
+ }
+ 
+-#[cfg(not(windows))]
++#[cfg(not(any(windows, target_os = "macosclassic")))]
+ impl From<Signal> for nix::sys::signal::Signal {
+   fn from(signal: Signal) -> Self {
+     match signal {
+--- a/src/signal_handler.rs
++++ b/src/signal_handler.rs
+@@ -92,7 +92,7 @@
+       // processes and wait for them to exit
+       Signal::Terminate =>
+       {
+-        #[cfg(not(windows))]
++        #[cfg(not(any(windows, target_os = "macosclassic")))]
+         for &child in self.children.keys() {
+           if self.verbosity.loquacious() {
+             eprintln!("just: sending SIGTERM to child process {child}");
+--- a/src/subcommand.rs
++++ b/src/subcommand.rs
+@@ -423,7 +423,11 @@
+   fn request(request: &Request) -> RunResult<'static> {
+     let response = match request {
+       Request::EnvironmentVariable(key) => Response::EnvironmentVariable(env::var_os(key)),
+-      #[cfg(not(windows))]
++      #[cfg(target_os = "macosclassic")]
++      Request::Signal => {
++        return Err(Error::internal("classic Mac OS has no signals"));
++      }
++      #[cfg(not(any(windows, target_os = "macosclassic")))]
+       Request::Signal => {
+         let sigset = nix::sys::signal::SigSet::all();
+ 

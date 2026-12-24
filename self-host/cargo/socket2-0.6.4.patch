@@ -1,0 +1,789 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -61,11 +61,14 @@
+ #![doc(test(attr(deny(warnings))))]
+ 
+ use std::fmt;
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use std::io::IoSlice;
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use std::marker::PhantomData;
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use std::mem;
+ use std::mem::MaybeUninit;
+ use std::net::SocketAddr;
+@@ -281,7 +284,8 @@
+     /// Type corresponding to `SOCK_SEQPACKET`.
+     #[cfg(all(
+         feature = "all",
+-        not(any(target_os = "espidf", target_os = "wasi", target_os = "horizon"))
++        not(any(target_os = "espidf", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic"))
+     ))]
+     pub const SEQPACKET: Type = Type(sys::SOCK_SEQPACKET);
+ 
+@@ -292,7 +296,8 @@
+             target_os = "redox",
+             target_os = "espidf",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub const RAW: Type = Type(sys::SOCK_RAW);
+@@ -379,11 +384,13 @@
+ /// Flags for incoming messages.
+ ///
+ /// Flags provide additional information about incoming messages.
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ #[derive(Copy, Clone, Eq, PartialEq)]
+ pub struct RecvFlags(c_int);
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl RecvFlags {
+     /// Check if the message contains a truncated datagram.
+     ///
+@@ -453,7 +460,8 @@
+         target_os = "espidf",
+         target_os = "vita",
+         target_os = "haiku",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     interval: Option<Duration>,
+     #[cfg(not(any(
+@@ -464,7 +472,8 @@
+         target_os = "espidf",
+         target_os = "vita",
+         target_os = "haiku",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     retries: Option<u32>,
+ }
+@@ -483,7 +492,8 @@
+                 target_os = "espidf",
+                 target_os = "vita",
+                 target_os = "haiku",
+-                target_os = "horizon"
++                target_os = "horizon",
++    target_os = "macosclassic"
+             )))]
+             interval: None,
+             #[cfg(not(any(
+@@ -494,7 +504,8 @@
+                 target_os = "espidf",
+                 target_os = "vita",
+                 target_os = "haiku",
+-                target_os = "horizon"
++                target_os = "horizon",
++    target_os = "macosclassic"
+             )))]
+             retries: None,
+         }
+@@ -585,7 +596,8 @@
+ ///
+ /// This wraps `msghdr` on Unix and `WSAMSG` on Windows. Also see [`MsgHdrMut`]
+ /// for the variant used by `recvmsg(2)`.
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ #[repr(transparent)]
+ pub struct MsgHdr<'addr, 'bufs, 'control> {
+     inner: sys::msghdr,
+@@ -593,7 +605,8 @@
+     _lifetimes: PhantomData<(&'addr SockAddr, &'bufs IoSlice<'bufs>, &'control [u8])>,
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl<'addr, 'bufs, 'control> MsgHdr<'addr, 'bufs, 'control> {
+     /// Create a new `MsgHdr` with all empty/zero fields.
+     #[allow(clippy::new_without_default)]
+@@ -643,21 +656,24 @@
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl<'name, 'bufs, 'control> fmt::Debug for MsgHdr<'name, 'bufs, 'control> {
+     fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
+         "MsgHdr".fmt(fmt)
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ unsafe impl Send for MsgHdr<'_, '_, '_> {}
+ 
+ /// Configuration of a `recvmsg(2)` system call.
+ ///
+ /// This wraps `msghdr` on Unix and `WSAMSG` on Windows. Also see [`MsgHdr`] for
+ /// the variant used by `sendmsg(2)`.
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ #[repr(transparent)]
+ pub struct MsgHdrMut<'addr, 'bufs, 'control> {
+     inner: sys::msghdr,
+@@ -669,7 +685,8 @@
+     )>,
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl<'addr, 'bufs, 'control> MsgHdrMut<'addr, 'bufs, 'control> {
+     /// Create a new `MsgHdrMut` with all empty/zero fields.
+     #[allow(clippy::new_without_default)]
+@@ -724,12 +741,14 @@
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl<'name, 'bufs, 'control> fmt::Debug for MsgHdrMut<'name, 'bufs, 'control> {
+     fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
+         "MsgHdrMut".fmt(fmt)
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ unsafe impl Send for MsgHdrMut<'_, '_, '_> {}
+--- a/src/socket.rs
++++ b/src/socket.rs
+@@ -8,7 +8,8 @@
+ 
+ use std::fmt;
+ use std::io::{self, Read, Write};
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use std::io::{IoSlice, IoSliceMut};
+ use std::mem::MaybeUninit;
+ #[cfg(not(target_os = "nto"))]
+@@ -21,10 +22,12 @@
+ use std::time::Duration;
+ 
+ use crate::sys::{self, c_int, getsockopt, setsockopt, Bool};
+-#[cfg(all(unix, not(any(target_os = "redox", target_os = "horizon"))))]
++#[cfg(all(unix, not(any(target_os = "redox", target_os = "horizon",
++    target_os = "macosclassic"))))]
+ use crate::MsgHdrMut;
+ use crate::{Domain, Protocol, SockAddr, TcpKeepalive, Type};
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use crate::{MaybeUninitSlice, MsgHdr, RecvFlags};
+ 
+ /// Owned wrapper around a system socket.
+@@ -470,7 +473,8 @@
+     /// Note that the [`io::Read::read_vectored`] implementation calls this
+     /// function with `buf`s of type `&mut [IoSliceMut]`, allowing initialised
+     /// buffers to be used without using `unsafe`.
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn recv_vectored(
+         &self,
+         bufs: &mut [MaybeUninitSlice<'_>],
+@@ -489,7 +493,8 @@
+     /// as [`recv_vectored`].
+     ///
+     /// [`recv_vectored`]: Socket::recv_vectored
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn recv_vectored_with_flags(
+         &self,
+         bufs: &mut [MaybeUninitSlice<'_>],
+@@ -554,7 +559,8 @@
+     /// as [`recv_vectored`].
+     ///
+     /// [`recv_vectored`]: Socket::recv_vectored
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn recv_from_vectored(
+         &self,
+         bufs: &mut [MaybeUninitSlice<'_>],
+@@ -573,7 +579,8 @@
+     /// as [`recv_vectored`].
+     ///
+     /// [`recv_vectored`]: Socket::recv_vectored
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn recv_from_vectored_with_flags(
+         &self,
+         bufs: &mut [MaybeUninitSlice<'_>],
+@@ -632,7 +639,8 @@
+     /// <https://github.com/microsoft/Windows-classic-samples/blob/7cbd99ac1d2b4a0beffbaba29ea63d024ceff700/Samples/Win7Samples/netds/winsock/recvmsg/rmmc.cpp>
+     /// for an example (in C++).
+     #[doc = man_links!(recvmsg(2))]
+-    #[cfg(all(unix, not(any(target_os = "redox", target_os = "horizon"))))]
++    #[cfg(all(unix, not(any(target_os = "redox", target_os = "horizon",
++    target_os = "macosclassic"))))]
+     pub fn recvmsg(&self, msg: &mut MsgHdrMut<'_, '_, '_>, flags: sys::c_int) -> io::Result<usize> {
+         sys::recvmsg(self.as_raw(), msg, flags)
+     }
+@@ -657,7 +665,8 @@
+     }
+ 
+     /// Send data to the connected peer. Returns the amount of bytes written.
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn send_vectored(&self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+         self.send_vectored_with_flags(bufs, 0)
+     }
+@@ -667,7 +676,8 @@
+     #[doc = man_links!(sendmsg(2))]
+     ///
+     /// [`send_vectored`]: Socket::send_vectored
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn send_vectored_with_flags(
+         &self,
+         bufs: &[IoSlice<'_>],
+@@ -714,7 +724,8 @@
+     /// Send data to a peer listening on `addr`. Returns the amount of bytes
+     /// written.
+     #[doc = man_links!(sendmsg(2))]
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn send_to_vectored(&self, bufs: &[IoSlice<'_>], addr: &SockAddr) -> io::Result<usize> {
+         self.send_to_vectored_with_flags(bufs, addr, 0)
+     }
+@@ -723,7 +734,8 @@
+     /// arbitrary flags to the underlying `sendmsg`/`WSASendTo` call.
+     ///
+     /// [`send_to_vectored`]: Socket::send_to_vectored
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn send_to_vectored_with_flags(
+         &self,
+         bufs: &[IoSlice<'_>],
+@@ -735,7 +747,8 @@
+ 
+     /// Send a message on a socket using a message structure.
+     #[doc = man_links!(sendmsg(2))]
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub fn sendmsg(&self, msg: &MsgHdr<'_, '_, '_>, flags: sys::c_int) -> io::Result<usize> {
+         sys::sendmsg(self.as_raw(), msg, flags)
+     }
+@@ -1215,7 +1228,8 @@
+             target_os = "redox",
+             target_os = "espidf",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub fn header_included_v4(&self) -> io::Result<bool> {
+@@ -1246,7 +1260,8 @@
+             target_os = "redox",
+             target_os = "espidf",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub fn set_header_included_v4(&self, included: bool) -> io::Result<()> {
+@@ -1354,7 +1369,8 @@
+         target_os = "vita",
+         target_os = "cygwin",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn join_multicast_v4_n(
+         &self,
+@@ -1390,7 +1406,8 @@
+         target_os = "vita",
+         target_os = "cygwin",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn leave_multicast_v4_n(
+         &self,
+@@ -1427,7 +1444,8 @@
+         target_os = "espidf",
+         target_os = "vita",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn join_ssm_v4(
+         &self,
+@@ -1467,7 +1485,8 @@
+         target_os = "espidf",
+         target_os = "vita",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn leave_ssm_v4(
+         &self,
+@@ -1691,7 +1710,8 @@
+         target_os = "vita",
+         target_os = "cygwin",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn set_recv_tos_v4(&self, recv_tos: bool) -> io::Result<()> {
+         unsafe {
+@@ -1725,7 +1745,8 @@
+         target_os = "vita",
+         target_os = "cygwin",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn recv_tos_v4(&self) -> io::Result<bool> {
+         unsafe {
+@@ -1770,7 +1791,8 @@
+             target_os = "dragonfly",
+             target_os = "netbsd",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub fn header_included_v6(&self) -> io::Result<bool> {
+@@ -1802,7 +1824,8 @@
+             target_os = "dragonfly",
+             target_os = "netbsd",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub fn set_header_included_v6(&self, included: bool) -> io::Result<()> {
+@@ -2102,7 +2125,8 @@
+         target_os = "espidf",
+         target_os = "vita",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn recv_tclass_v6(&self) -> io::Result<bool> {
+         unsafe {
+@@ -2129,7 +2153,8 @@
+         target_os = "espidf",
+         target_os = "vita",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     pub fn set_recv_tclass_v6(&self, recv_tclass: bool) -> io::Result<()> {
+         unsafe {
+@@ -2164,7 +2189,8 @@
+             target_os = "vita",
+             target_os = "cygwin",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub fn recv_hoplimit_v6(&self) -> io::Result<bool> {
+@@ -2195,7 +2221,8 @@
+             target_os = "vita",
+             target_os = "cygwin",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ))
+     ))]
+     pub fn set_recv_hoplimit_v6(&self, recv_hoplimit: bool) -> io::Result<()> {
+@@ -2395,7 +2422,8 @@
+         self.recv(buf)
+     }
+ 
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
+         // Safety: both `IoSliceMut` and `MaybeUninitSlice` promise to have the
+         // same layout, that of `iovec`/`WSABUF`. Furthermore, `recv_vectored`
+@@ -2413,7 +2441,8 @@
+         self.recv(buf)
+     }
+ 
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
+         // Safety: see other `Read::read` impl.
+         let bufs = unsafe { &mut *(bufs as *mut [IoSliceMut<'_>] as *mut [MaybeUninitSlice<'_>]) };
+@@ -2426,7 +2455,8 @@
+         self.send(buf)
+     }
+ 
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+         self.send_vectored(bufs)
+     }
+@@ -2441,7 +2471,8 @@
+         self.send(buf)
+     }
+ 
+-    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+         self.send_vectored(bufs)
+     }
+--- a/src/sys/unix.rs
++++ b/src/sys/unix.rs
+@@ -9,7 +9,8 @@
+ use std::cmp::min;
+ #[cfg(not(target_os = "wasi"))]
+ use std::ffi::OsStr;
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use std::io::IoSlice;
+ use std::marker::PhantomData;
+ use std::mem::{self, size_of, MaybeUninit};
+@@ -70,7 +71,8 @@
+ #[cfg(not(target_os = "wasi"))]
+ use crate::SockAddrStorage;
+ use crate::{Domain, Protocol, SockAddr, TcpKeepalive, Type};
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ use crate::{MsgHdr, MsgHdrMut, RecvFlags};
+ 
+ pub(crate) use std::ffi::c_int;
+@@ -88,13 +90,15 @@
+         target_os = "redox",
+         target_os = "espidf",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     ))
+ ))]
+ pub(crate) use libc::SOCK_RAW;
+ #[cfg(all(
+     feature = "all",
+-    not(any(target_os = "espidf", target_os = "wasi", target_os = "horizon"))
++    not(any(target_os = "espidf", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic"))
+ ))]
+ pub(crate) use libc::SOCK_SEQPACKET;
+ pub(crate) use libc::{SOCK_DGRAM, SOCK_STREAM};
+@@ -129,7 +133,8 @@
+     target_os = "redox",
+     target_os = "espidf",
+     target_os = "wasi",
+-    target_os = "horizon"
++    target_os = "horizon",
++    target_os = "macosclassic"
+ )))]
+ pub(crate) use libc::MSG_TRUNC;
+ #[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+@@ -155,7 +160,8 @@
+         target_os = "vita",
+         target_os = "wasi",
+         target_os = "cygwin",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     ))
+ ))]
+ pub(crate) use libc::IPV6_RECVHOPLIMIT;
+@@ -172,7 +178,8 @@
+     target_os = "espidf",
+     target_os = "vita",
+     target_os = "wasi",
+-    target_os = "horizon"
++    target_os = "horizon",
++    target_os = "macosclassic"
+ )))]
+ pub(crate) use libc::IPV6_RECVTCLASS;
+ #[cfg(all(
+@@ -181,7 +188,8 @@
+         target_os = "redox",
+         target_os = "espidf",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     ))
+ ))]
+ pub(crate) use libc::IP_HDRINCL;
+@@ -201,7 +209,8 @@
+     target_os = "vita",
+     target_os = "wasi",
+     target_os = "cygwin",
+-    target_os = "horizon"
++    target_os = "horizon",
++    target_os = "macosclassic"
+ )))]
+ pub(crate) use libc::IP_RECVTOS;
+ #[cfg(not(any(
+@@ -254,7 +263,8 @@
+     target_os = "espidf",
+     target_os = "vita",
+     target_os = "wasi",
+-    target_os = "horizon"
++    target_os = "horizon",
++    target_os = "macosclassic"
+ )))]
+ pub(crate) use libc::{
+     ip_mreq_source as IpMreqSource, IP_ADD_SOURCE_MEMBERSHIP, IP_DROP_SOURCE_MEMBERSHIP,
+@@ -339,6 +349,7 @@
+     target_os = "tvos",
+     target_os = "watchos",
+     target_os = "vita",
++    target_os = "macosclassic",
+ )))]
+ use libc::TCP_KEEPIDLE as KEEPALIVE_TIME;
+ 
+@@ -531,7 +542,8 @@
+         target_os = "redox",
+         target_os = "espidf",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     libc::SOCK_RAW,
+     #[cfg(not(any(
+@@ -539,10 +551,12 @@
+         target_os = "haiku",
+         target_os = "espidf",
+         target_os = "wasi",
+-        target_os = "horizon"
++        target_os = "horizon",
++    target_os = "macosclassic"
+     )))]
+     libc::SOCK_RDM,
+-    #[cfg(not(any(target_os = "espidf", target_os = "wasi", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "espidf", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+     libc::SOCK_SEQPACKET,
+     /* TODO: add these optional bit OR-ed flags:
+     #[cfg(any(
+@@ -597,7 +611,8 @@
+ );
+ 
+ /// Unix-only API.
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl RecvFlags {
+     /// Check if the message terminates a record.
+     ///
+@@ -608,7 +623,8 @@
+     /// On Unix this corresponds to the `MSG_EOR` flag.
+     ///
+     /// [`SEQPACKET`]: Type::SEQPACKET
+-    #[cfg(not(any(target_os = "espidf", target_os = "horizon")))]
++    #[cfg(not(any(target_os = "espidf", target_os = "horizon",
++    target_os = "macosclassic")))]
+     pub const fn is_end_of_record(self) -> bool {
+         self.0 & libc::MSG_EOR != 0
+     }
+@@ -650,11 +666,13 @@
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ impl std::fmt::Debug for RecvFlags {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         let mut s = f.debug_struct("RecvFlags");
+-        #[cfg(not(any(target_os = "espidf", target_os = "horizon")))]
++        #[cfg(not(any(target_os = "espidf", target_os = "horizon",
++    target_os = "macosclassic")))]
+         s.field("is_end_of_record", &self.is_end_of_record());
+         s.field("is_out_of_band", &self.is_out_of_band());
+         #[cfg(not(target_os = "espidf"))]
+@@ -755,39 +773,46 @@
+ }
+ 
+ // Used in `MsgHdr`.
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) use libc::msghdr;
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn set_msghdr_name(msg: &mut msghdr, name: &SockAddr) {
+     msg.msg_name = name.as_ptr() as *mut _;
+     msg.msg_namelen = name.len();
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ #[allow(clippy::unnecessary_cast)] // IovLen type can be `usize`.
+ pub(crate) fn set_msghdr_iov(msg: &mut msghdr, ptr: *mut libc::iovec, len: usize) {
+     msg.msg_iov = ptr;
+     msg.msg_iovlen = min(len, IovLen::MAX as usize) as IovLen;
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn set_msghdr_control(msg: &mut msghdr, ptr: *mut libc::c_void, len: usize) {
+     msg.msg_control = ptr;
+     msg.msg_controllen = len as _;
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn set_msghdr_flags(msg: &mut msghdr, flags: c_int) {
+     msg.msg_flags = flags;
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn msghdr_flags(msg: &msghdr) -> RecvFlags {
+     RecvFlags(msg.msg_flags)
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn msghdr_control_len(msg: &msghdr) -> usize {
+     msg.msg_controllen as _
+ }
+@@ -1114,7 +1139,8 @@
+     Ok(sender)
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn recv_vectored(
+     fd: RawSocket,
+     bufs: &mut [crate::MaybeUninitSlice<'_>],
+@@ -1125,7 +1151,8 @@
+     Ok((n, msg.flags()))
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn recv_from_vectored(
+     fd: RawSocket,
+     bufs: &mut [crate::MaybeUninitSlice<'_>],
+@@ -1147,7 +1174,8 @@
+     Ok((n, msg.flags(), addr))
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn recvmsg(
+     fd: RawSocket,
+     msg: &mut MsgHdrMut<'_, '_, '_>,
+@@ -1166,7 +1194,8 @@
+     .map(|n| n as usize)
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn send_vectored(
+     fd: RawSocket,
+     bufs: &[IoSlice<'_>],
+@@ -1193,7 +1222,8 @@
+     .map(|n| n as usize)
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn send_to_vectored(
+     fd: RawSocket,
+     bufs: &[IoSlice<'_>],
+@@ -1204,7 +1234,8 @@
+     sendmsg(fd, &msg, flags)
+ }
+ 
+-#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon",
++    target_os = "macosclassic")))]
+ pub(crate) fn sendmsg(fd: RawSocket, msg: &MsgHdr<'_, '_, '_>, flags: c_int) -> io::Result<usize> {
+     syscall!(sendmsg(fd, &msg.inner, flags)).map(|n| n as usize)
+ }
+@@ -1271,6 +1302,7 @@
+     )))]
+     if let Some(time) = keepalive.time {
+         let secs = into_secs(time);
++        #[cfg(not(target_os = "macosclassic"))]
+         unsafe { setsockopt(fd, libc::IPPROTO_TCP, KEEPALIVE_TIME, secs)? }
+     }
+ 
+@@ -1426,7 +1458,8 @@
+     target_os = "vita",
+     target_os = "cygwin",
+     target_os = "wasi",
+-    target_os = "horizon"
++    target_os = "horizon",
++    target_os = "macosclassic"
+ )))]
+ pub(crate) const fn to_mreqn(
+     multiaddr: &Ipv4Addr,
+@@ -1549,7 +1582,8 @@
+             target_os = "tvos",
+             target_os = "watchos",
+             target_os = "wasi",
+-            target_os = "horizon"
++            target_os = "horizon",
++    target_os = "macosclassic"
+         ),
+         allow(rustdoc::broken_intra_doc_links)
+     )]
