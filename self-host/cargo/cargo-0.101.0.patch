@@ -1,0 +1,105 @@
+--- a/src/bin/cargo/cli.rs
++++ b/src/bin/cargo/cli.rs
+@@ -25,6 +25,9 @@
+     // In general, try to avoid loading config values unless necessary (like
+     // the [alias] table).
+ 
++    #[cfg(target_os = "macosclassic")]
++    let args = cli(gctx).try_get_matches_from(crate::mac_test::args())?;
++    #[cfg(not(target_os = "macosclassic"))]
+     let args = cli(gctx).try_get_matches()?;
+ 
+     // Update the process-level notion of cwd
+--- a/src/bin/cargo/mac_test.rs
++++ b/src/bin/cargo/mac_test.rs
+@@ -0,0 +1,72 @@
++//! Test entry point for Mac OS 9, where a program gets no arguments yet: runs each line of
++//! commands.txt as a cargo command; the output goes to std-result.txt.
++use super::*;
++use std::fs::File;
++use std::io::Write;
++use std::sync::Mutex;
++use std::time::Instant;
++
++const DIR: &str = "/Macintosh HD/std-test";
++static OUT: Mutex<Option<File>> = Mutex::new(None);
++static ARGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
++
++#[unsafe(no_mangle)]
++extern "C" fn __mac_console_close() {}
++
++#[unsafe(no_mangle)]
++extern "C" fn __mac_console_read(_buf: *mut u8, _n: usize) -> isize {
++    0
++}
++
++#[unsafe(no_mangle)]
++unsafe extern "C" fn __mac_console_write(buf: *const u8, n: usize) {
++    if let Some(file) = OUT.lock().unwrap().as_mut() {
++        let _ = file.write_all(unsafe { std::slice::from_raw_parts(buf, n) });
++        let _ = file.sync_all();
++    }
++}
++
++pub fn args() -> Vec<String> {
++    ARGS.lock().unwrap().clone()
++}
++
++pub fn run() {
++    *OUT.lock().unwrap() = File::create(format!("{DIR}/std-result.txt")).ok();
++    // No other thread runs yet.
++    unsafe {
++        env::set_var("CARGO_HOME", format!("{DIR}/cargo-home"));
++        env::set_var("HOME", DIR);
++        env::set_var("PATH", format!("{DIR}/bin"));
++        env::set_var("CARGO", "/Macintosh HD/System Folder/Startup Items/Cargo");
++        env::set_var("CARGO_TERM_COLOR", "never");
++    }
++    let commands = fs::read_to_string(format!("{DIR}/commands.txt")).unwrap();
++    for line in commands.lines().filter(|line| !line.is_empty()) {
++        println!("$ cargo {line}");
++        env::set_current_dir(DIR).unwrap();
++        *ARGS.lock().unwrap() =
++            ["cargo"].into_iter().chain(line.split(' ')).map(String::from).collect();
++        let start = Instant::now();
++        let code = match GlobalContext::default() {
++            Err(e) => {
++                cargo::display_error(&e, &mut Shell::new());
++                101
++            }
++            Ok(mut gctx) => match cli::main(&mut gctx) {
++                Ok(()) => 0,
++                Err(CliError { error, exit_code }) => {
++                    if let Some(error) = error {
++                        match error.downcast_ref::<clap::Error>() {
++                            Some(clap) => println!("{clap}"),
++                            None => cargo::display_error(&error, &mut gctx.shell()),
++                        }
++                    }
++                    exit_code
++                }
++            },
++        };
++        println!("[exit {code}, {:.2} s]\n", start.elapsed().as_secs_f64());
++    }
++    println!("pool_free");
++    std::io::stdout().flush().unwrap();
++}
+--- a/src/bin/cargo/main.rs
++++ b/src/bin/cargo/main.rs
+@@ -14,6 +14,15 @@
+ 
+ use crate::command_prelude::*;
+ 
++#[cfg(target_os = "macosclassic")]
++mod mac_test;
++
++#[cfg(target_os = "macosclassic")]
++fn main() {
++    mac_test::run();
++}
++
++#[cfg(not(target_os = "macosclassic"))]
+ fn main() {
+     let _guard = setup_logger();
+ 

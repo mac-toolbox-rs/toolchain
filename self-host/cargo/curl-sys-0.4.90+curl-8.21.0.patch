@@ -1,0 +1,108 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -71,6 +71,7 @@
+ [dependencies.rustls-ffi]
+ version = "0.15"
+ features = ["no_log_capture"]
++default-features = false
+ optional = true
+ 
+ [build-dependencies.cc]
+--- a/build.rs
++++ b/build.rs
+@@ -23,7 +23,7 @@
+     // This feature trumps all others, and is largely set by rustbuild to force
+     // usage of the system library to ensure that we're always building an
+     // ABI-compatible Cargo.
+-    if cfg!(feature = "force-system-lib-on-osx") && target.contains("apple") {
++    if cfg!(feature = "force-system-lib-on-osx") && (target.contains("apple") && !target.contains("macos9")) {
+         return println!("cargo:rustc-flags=-l curl");
+     }
+ 
+@@ -31,7 +31,7 @@
+     if !cfg!(feature = "static-curl") {
+         // OSX ships libcurl by default, so we just use that version
+         // so long as it has the right features enabled.
+-        if target.contains("apple") && (!cfg!(feature = "http2") || curl_config_reports_http2()) {
++        if (target.contains("apple") && !target.contains("macos9")) && (!cfg!(feature = "http2") || curl_config_reports_http2()) {
+             return println!("cargo:rustc-flags=-l curl");
+         }
+ 
+@@ -102,6 +102,15 @@
+     .unwrap();
+ 
+     let mut cfg = cc::Build::new();
++    if target.contains("macos9") {
++        // Not curl's own configuration for classic Mac OS, which is for MPW and GUSI.
++        // Its sockets have no socketpair; its pipes work with poll.
++        cfg.define("HAVE_PIPE", None).define("HAVE_PIPE2", None);
++        cfg.flag("-Umacintosh").flag("-UMacintosh").define("_GNU_SOURCE", None);
++    } else {
++        cfg.define("HAVE_SOCKETPAIR", None);
++        cfg.define("ENABLE_IPV6", None).define("HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID", None);
++    }
+     cfg.out_dir(&build)
+         .include("curl/lib")
+         .include("curl/include")
+@@ -118,8 +127,6 @@
+         .define("CURL_DISABLE_TELNET", None)
+         .define("CURL_DISABLE_TFTP", None)
+         .define("CURL_STATICLIB", None)
+-        .define("ENABLE_IPV6", None)
+-        .define("HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID", None)
+         .define("HAVE_ASSERT_H", None)
+         .define("CURL_OS", "\"unknown\"") // TODO
+         .define("HAVE_ZLIB_H", None)
+@@ -315,6 +322,7 @@
+     // features, make sure we only compile one vtls.
+     if cfg!(feature = "rustls") {
+         cfg.define("USE_RUSTLS", None)
++            .define("CURL_CLASSIC_MACOS", None)
+             .file("curl/lib/vtls/cipher_suite.c")
+             .file("curl/lib/vtls/rustls.c")
+             .file("curl/lib/vtls/x509asn1.c")
+@@ -401,7 +409,6 @@
+             .define("HAVE_SEND", None)
+             .define("HAVE_SOCKET", None)
+             .define("HAVE_STERRROR_R", None)
+-            .define("HAVE_SOCKETPAIR", None)
+             .define("HAVE_STRUCT_TIMEVAL", None)
+             .define("HAVE_SYS_UN_H", None)
+             .define("HAVE_THREADS_POSIX", None)
+@@ -420,7 +427,7 @@
+             .define("SIZEOF_INT", "4")
+             .define("SIZEOF_SHORT", "2");
+ 
+-        if target.contains("-apple-") {
++        if (target.contains("-apple-") && !target.contains("macos9")) {
+             cfg.define("__APPLE__", None)
+                 .define("HAVE_MACH_ABSOLUTE_TIME", None)
+                 // Rust's `std` provides the necessary symbols since:
+@@ -477,7 +484,7 @@
+         println!("cargo:rustc-link-lib=nsl");
+     }
+ 
+-    if target.contains("-apple-") {
++    if (target.contains("-apple-") && !target.contains("macos9")) {
+         println!("cargo:rustc-link-lib=framework=Security");
+         println!("cargo:rustc-link-lib=framework=CoreFoundation");
+         println!("cargo:rustc-link-lib=framework=CoreServices");
+--- a/curl/lib/vtls/rustls.c
++++ b/curl/lib/vtls/rustls.c
+@@ -1073,6 +1073,16 @@
+       return result;
+     }
+   }
++#if defined(CURL_CLASSIC_MACOS)
++  else {
++    /* no CA file is given or built in: the roots that rustls-ffi has */
++    result = init_config_builder_platform_verifier(data, config_builder);
++    if(result != CURLE_OK) {
++      rustls_client_config_builder_free(config_builder);
++      return result;
++    }
++  }
++#endif
+ 
+   if(conn_config->clientcert || ssl_config->primary.key) {
+     result = init_config_builder_client_auth(data,

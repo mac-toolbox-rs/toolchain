@@ -1,0 +1,48 @@
+--- a/src/unix.rs
++++ b/src/unix.rs
+@@ -80,8 +80,13 @@
+         #[cfg(not(target_os = "linux"))]
+         {
+             cvt(libc::pipe(pipes.as_mut_ptr()))?;
+-            drop(set_cloexec(pipes[0], true));
+-            drop(set_cloexec(pipes[1], true));
++            // Classic Mac OS has no fork, and so no code in the child that could undo this
++            // (configure): every child gets the pipe.
++            #[cfg(not(target_os = "macosclassic"))]
++            {
++                drop(set_cloexec(pipes[0], true));
++                drop(set_cloexec(pipes[1], true));
++            }
+         }
+ 
+         Ok(Client::from_fds(pipes[0], pipes[1]))
+@@ -355,8 +360,11 @@
+         // we'll configure the read/write file descriptors to *not* be
+         // cloexec, so they're inherited across the exec and specified as
+         // integers through `string_arg` above.
+-        let read = self.read.as_raw_fd();
+-        let write = self.write.as_raw_fd();
++        #[cfg(target_os = "macosclassic")]
++        let _ = cmd;
++        #[cfg(not(target_os = "macosclassic"))]
++        let (read, write) = (self.read.as_raw_fd(), self.write.as_raw_fd());
++        #[cfg(not(target_os = "macosclassic"))]
+         unsafe {
+             cmd.pre_exec(move || {
+                 set_cloexec(read, false)?;
+@@ -447,6 +455,15 @@
+                 // return an error, but on other platforms it may not. In
+                 // that sense we don't actually know if this will succeed or
+                 // not!
++                #[cfg(target_os = "macosclassic")]
++                {
++                    // The libc crate does not declare it for classic Mac OS yet.
++                    extern "C" {
++                        fn pthread_kill(thread: libc::pthread_t, sig: c_int) -> c_int;
++                    }
++                    pthread_kill(self.thread.as_pthread_t() as _, libc::SIGUSR1);
++                }
++                #[cfg(not(target_os = "macosclassic"))]
+                 libc::pthread_kill(self.thread.as_pthread_t() as _, libc::SIGUSR1);
+             }
+             state = self

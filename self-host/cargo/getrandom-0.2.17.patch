@@ -1,0 +1,22 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -241,7 +241,7 @@
+     } else if #[cfg(any(
+         target_os = "macos",
+         target_os = "openbsd",
+-        target_os = "vita",
++        target_os = "vita", target_os = "macosclassic",
+         target_os = "emscripten",
+     ))] {
+         mod util_libc;
+--- a/src/util_libc.rs
++++ b/src/util_libc.rs
+@@ -27,6 +27,8 @@
+             fn __errno() -> *mut libc::c_int;
+         }
+         use __errno as errno_location;
++    } else if #[cfg(target_os = "macosclassic")] {
++        use libc::__mac_errno_location as errno_location;
+     } else if #[cfg(target_os = "aix")] {
+         use libc::_Errno as errno_location;
+     }

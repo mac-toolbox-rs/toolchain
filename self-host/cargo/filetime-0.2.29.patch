@@ -1,0 +1,14 @@
+--- a/src/unix/utimes.rs
++++ b/src/unix/utimes.rs
+@@ -43,7 +43,10 @@
+     let p = CString::new(p.as_os_str().as_bytes())?;
+     let times = [to_timeval(&atime), to_timeval(&mtime)];
+     let rc = unsafe {
+-        if symlink {
++        if symlink && cfg!(not(target_os = "macosclassic")) {
++            #[cfg(target_os = "macosclassic")]
++            unreachable!();
++            #[cfg(not(target_os = "macosclassic"))]
+             libc::lutimes(p.as_ptr(), times.as_ptr())
+         } else {
+             libc::utimes(p.as_ptr(), times.as_ptr())
