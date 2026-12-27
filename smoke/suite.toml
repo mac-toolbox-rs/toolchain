@@ -60,6 +60,9 @@ name = "process"
 build = { crate = "programs/process" }
 expect = ['^std-libc process: 4/4 ok$']
 expect_status = 3
+[program.on.os9-ppc]
+# The C library starts programs on PowerPC only: there the program also tries to start itself.
+expect = ['^std-libc process: 5/5 ok$']
 
 [[program]]
 name = "envargs"
