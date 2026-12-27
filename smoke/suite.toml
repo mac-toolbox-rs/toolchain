@@ -170,6 +170,9 @@ name = "overflow"
 build = { crate = "programs/overflow", env = { MAC_STACK = "16384" } }
 expect = ['^std-libc overflow: main caught ok$']
 expect_stderr = ['^stack overflow: fewer than \d+ bytes left \(stack of \d+ bytes, main thread\)$']
+[program.on.os9-ppc]
+# main runs in a preemptive task (an MP task) there: this program calls no Toolbox function.
+expect_stderr = ['^stack overflow: fewer than \d+ bytes left \(stack of 0x[0-9a-f]+ bytes, an MP task\)$']
 
 [[program]]
 name = "ovfthread"
@@ -187,6 +190,8 @@ name = "bigframe"
 build = { crate = "programs/bigframe" }
 expect = ['^std-libc bigframe: caught ok$']
 expect_stderr = ['^stack overflow: the stack pointer is below the stack \(stack of \d+ bytes, main thread\)$']
+[program.on.os9-ppc]
+expect_stderr = ['^stack overflow: fewer than \d+ bytes left \(stack of 0x[0-9a-f]+ bytes, an MP task\)$']
 
 [[program]]
 name = "oom"

@@ -73,6 +73,11 @@ Programs use the standard library as on any target (`println!`, `std::fs`, `std:
 [mac-toolbox-rs](https://github.com/mac-toolbox-rs/mac-toolbox-rs). The targets' default is
 `panic = "abort"`.
 
+On Mac OS 8.6 and later a PowerPC program whose own code calls no Toolbox function runs its
+`main` in a preemptive task (Multiprocessing Services), so that it does not stop the other
+applications while it computes. A program that uses the Toolbox, `dlopen`, or `longjmp` together
+with signal handlers keeps `main` on the main thread; the linker decides.
+
 Options for the linker go through rustc, for example in `.cargo/config.toml`:
 
 ```toml
