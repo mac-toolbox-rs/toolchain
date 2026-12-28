@@ -1,13 +1,13 @@
 manifest-version = "2"
-date = "2026-12-22"
+date = "2026-12-27"
 
 [pkg.rust]
-version = "1.102.0-nightly (a746d14ad 2026-12-19)"
+version = "1.102.0-nightly (3c411c3c6 2026-12-24)"
 
 [pkg.rust.target.x86_64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-classic-mac-nightly-x86_64-unknown-linux-gnu.tar.xz"
-xz_hash = "24929b76f89eee4c2686029a9d9927c1f9bb4b1c956e6356e522a15cf87e5465"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-classic-mac-nightly-x86_64-unknown-linux-gnu.tar.xz"
+xz_hash = "94e28075386909dbb02f556a1ce241bc8ef3f4e49d4187a3b002c04cc328136c"
 
 [[pkg.rust.target.x86_64-unknown-linux-gnu.components]]
 pkg = "rustc"
@@ -39,8 +39,8 @@ target = "m68k-apple-macos"
 
 [pkg.rust.target.aarch64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-classic-mac-nightly-aarch64-unknown-linux-gnu.tar.xz"
-xz_hash = "c73c8183c57b74fd378d7e69dd466fa5d939a5023746e965bd86ddff60e9565c"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-classic-mac-nightly-aarch64-unknown-linux-gnu.tar.xz"
+xz_hash = "62f82bd82d1a413791c33bc396ecc227faba7f250579ecf78705adf09ec960a2"
 
 [[pkg.rust.target.aarch64-unknown-linux-gnu.components]]
 pkg = "rustc"
@@ -72,8 +72,8 @@ target = "m68k-apple-macos"
 
 [pkg.rust.target.aarch64-apple-darwin]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-classic-mac-nightly-aarch64-apple-darwin.tar.xz"
-xz_hash = "0ff1c5d48e150beaa2d657cbe892257c4142443771f82ae60eb3ca460eea8064"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-classic-mac-nightly-aarch64-apple-darwin.tar.xz"
+xz_hash = "610339e91e535e59b40f89a82f17a8b4b0346af6fa7510c7f8de99d960b77491"
 
 [[pkg.rust.target.aarch64-apple-darwin.components]]
 pkg = "rustc"
@@ -104,68 +104,68 @@ pkg = "rust-std"
 target = "m68k-apple-macos"
 
 [pkg.rustc]
-version = "1.102.0-nightly (a746d14ad 2026-12-19)"
+version = "1.102.0-nightly (3c411c3c6 2026-12-24)"
 
 [pkg.rustc.target.x86_64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rustc-nightly-x86_64-unknown-linux-gnu.tar.xz"
-xz_hash = "83bfec929236f2e167f48b69cc6f3e2ab9ebeaa26bddab8393ab92e5d4c95074"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rustc-nightly-x86_64-unknown-linux-gnu.tar.xz"
+xz_hash = "cc0d1cc4fea318dbd51c5cb49503660da52cb496bc9451e8295566edd98975a4"
 
 [pkg.rustc.target.aarch64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rustc-nightly-aarch64-unknown-linux-gnu.tar.xz"
-xz_hash = "9160a487b7d6134deda72cfeb28a56693c27c378187f95a9873e1de57510a5e0"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rustc-nightly-aarch64-unknown-linux-gnu.tar.xz"
+xz_hash = "019fe8bf9c6dd21860200b8d22705744e74250ea636a7a6c5020e64fb7cb370d"
 
 [pkg.rustc.target.aarch64-apple-darwin]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rustc-nightly-aarch64-apple-darwin.tar.xz"
-xz_hash = "cd9e526a3d223c77359cdea060c88f325f753759c8d85e77b0b321e274fb053d"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rustc-nightly-aarch64-apple-darwin.tar.xz"
+xz_hash = "bb35a708a6e960e51a37a53d0316399691522e5fc04046421dd7fc74f602a385"
 
 [pkg.cargo]
 version = "1.101.0-beta.1 (111443f3d 2026-11-05)"
 
 [pkg.cargo.target.x86_64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/cargo-nightly-x86_64-unknown-linux-gnu.tar.xz"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/cargo-nightly-x86_64-unknown-linux-gnu.tar.xz"
 xz_hash = "8500bf466d8cca0a279ba66ac58e84291f10458a987cd59f349f1596e496fdde"
 
 [pkg.cargo.target.aarch64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/cargo-nightly-aarch64-unknown-linux-gnu.tar.xz"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/cargo-nightly-aarch64-unknown-linux-gnu.tar.xz"
 xz_hash = "5a12e6a75e164328e0fd66f50fc3868d56543ad1d8999b2a4ec87c25b6435537"
 
 [pkg.cargo.target.aarch64-apple-darwin]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/cargo-nightly-aarch64-apple-darwin.tar.xz"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/cargo-nightly-aarch64-apple-darwin.tar.xz"
 xz_hash = "aa68722b148a24d4a0e06aa4cb9b5bd63cef2078e205921970ce07a4f52b25b0"
 
 [pkg.rust-std]
-version = "1.102.0-nightly (a746d14ad 2026-12-19)"
+version = "1.102.0-nightly (3c411c3c6 2026-12-24)"
 
 [pkg.rust-std.target.x86_64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-std-nightly-x86_64-unknown-linux-gnu.tar.xz"
-xz_hash = "761657e9d93ac11c9e5c20a1a48f1334da20389eb4164743a9317aef416fcb04"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-std-nightly-x86_64-unknown-linux-gnu.tar.xz"
+xz_hash = "d895164ddbdeb767f50579b56e16311815ccb1bf7fd26dc1a71840aa0beb59b6"
 
 [pkg.rust-std.target.aarch64-unknown-linux-gnu]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-std-nightly-aarch64-unknown-linux-gnu.tar.xz"
-xz_hash = "d66ed9c14c1babad8d235f736aded1d5897147e39d2648e566361878ddeb6aff"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-std-nightly-aarch64-unknown-linux-gnu.tar.xz"
+xz_hash = "f2fe6401f4314e395f9928bd4c4e07e8d3655481eb4b4941c3bfa0f0711aa8b9"
 
 [pkg.rust-std.target.aarch64-apple-darwin]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-std-nightly-aarch64-apple-darwin.tar.xz"
-xz_hash = "cc350764d6aa6a5f840907843ac050a35d8e25424068e0244e2274b7c88eefe0"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-std-nightly-aarch64-apple-darwin.tar.xz"
+xz_hash = "d9adacd3c94ee0500df6905a8bfddb1d756b061342f2eee340705dd5a9c726c0"
 
 [pkg.rust-std.target.powerpc-apple-macos9]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-std-nightly-powerpc-apple-macos9.tar.xz"
-xz_hash = "3c1750f254d0b0ac0802a585d79bd89d061a61323c02e9e9ad0f40b82da66202"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-std-nightly-powerpc-apple-macos9.tar.xz"
+xz_hash = "d9653359148bbd42aeefd151870c00cdf14254a33acd9660537989762e8d200c"
 
 [pkg.rust-std.target.m68k-apple-macos]
 available = true
-xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-22/rust-std-nightly-m68k-apple-macos.tar.xz"
-xz_hash = "9108a24cda22b745a61c4df0cd80cc3f6748ce4c6bdc9a5ae438525bd277f536"
+xz_url = "https://github.com/mac-toolbox-rs/toolchain/releases/download/nightly-2026-12-27/rust-std-nightly-m68k-apple-macos.tar.xz"
+xz_hash = "debe6320d774eb8e16d524418632fa189441ef59fabc543871477bf8b004afd2"
 
 [profiles]
 minimal = ["rustc", "cargo", "rust-std"]
