@@ -1,0 +1,2315 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 634528b..1233f28 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -494,8 +494,6 @@ dependencies = [
+ [[package]]
+ name = "dirs-sys"
+ version = "0.5.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e01a3366d27ee9890022452ee61b2b63a67e6f13f58900b651ff5665f0bb1fab"
+ dependencies = [
+  "libc",
+  "option-ext",
+@@ -1228,6 +1226,10 @@ dependencies = [
+  "icu_properties",
+ ]
+ 
++[[package]]
++name = "image"
++version = "0.0.0"
++
+ [[package]]
+ name = "indexmap"
+ version = "2.14.0"
+@@ -1267,6 +1269,7 @@ dependencies = [
+  "arrayvec",
+  "dashmap",
+  "hashbrown 0.14.5",
++ "image",
+  "rayon",
+  "rustc-hash 2.1.2",
+  "triomphe",
+@@ -1284,8 +1287,6 @@ dependencies = [
+ [[package]]
+ name = "inventory"
+ version = "0.3.24"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a4f0c30c76f2f4ccee3fe55a2435f691ca00c0e4bd87abe4f4a851b1d4dac39b"
+ dependencies = [
+  "rustversion",
+ ]
+@@ -1377,8 +1378,6 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
+ [[package]]
+ name = "libc"
+ version = "0.2.191"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+ 
+ [[package]]
+ name = "libmimalloc-sys"
+@@ -1475,8 +1474,6 @@ checksum = "113b30b4cd05f7c06868fdb2854f66a7b9fece9a48425351cd532e810d74024f"
+ [[package]]
+ name = "lsp-server"
+ version = "0.7.9"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "7d6ada348dbc2703cbe7637b2dda05cff84d3da2819c24abcb305dd613e0ba2e"
+ dependencies = [
+  "crossbeam-channel",
+  "log",
+@@ -1766,8 +1763,6 @@ dependencies = [
+ [[package]]
+ name = "parking_lot_core"
+ version = "0.9.12"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1"
+ dependencies = [
+  "cfg-if",
+  "libc",
+@@ -1779,8 +1774,6 @@ dependencies = [
+ [[package]]
+ name = "parking_lot_core"
+ version = "0.10.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9cfff060068cc18aa7815010fcaf80c68c7fb9e85fc7f5c0f9bf142c21d19826"
+ dependencies = [
+  "libc",
+  "redox_syscall 0.9.5",
+@@ -2386,8 +2379,6 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
+ [[package]]
+ name = "rowan"
+ version = "0.18.0-alpha.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "aaea44c3d95fde0fcd2f4207a3de502924cc484eecdf76af64895afd4207dec5"
+ dependencies = [
+  "countme",
+  "hashbrown 0.14.5",
+@@ -2417,6 +2408,7 @@ dependencies = [
+  "ide-completion",
+  "ide-db",
+  "ide-ssr",
++ "image",
+  "indexmap",
+  "intern",
+  "itertools 0.15.0",
+@@ -2536,8 +2528,6 @@ dependencies = [
+ [[package]]
+ name = "salsa"
+ version = "0.28.6"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "71bb6122eeb456512d11ce279cbe1eb5f6e2a23f7082ef5f2fb1ad72e9c85533"
+ dependencies = [
+  "boxcar",
+  "crossbeam-queue",
+@@ -3853,3 +3843,19 @@ name = "zmij"
+ version = "1.0.21"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "b8848ee67ecc8aedbaf3e4122217aff892639231befc6a1b58d29fff4c2cabaa"
++
++[[patch.unused]]
++name = "filetime"
++version = "0.2.29"
++
++[[patch.unused]]
++name = "jobserver"
++version = "0.1.34"
++
++[[patch.unused]]
++name = "libloading"
++version = "0.9.0"
++
++[[patch.unused]]
++name = "memmap2"
++version = "0.9.11"
+diff --git a/Cargo.toml b/Cargo.toml
+index 746a3f6..3670a28 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -35,6 +35,18 @@ inherits = "release"
+ debug = 2
+ 
+ [patch.'crates-io']
++inventory = { path = "../vend/inventory" }
++rowan = { path = "../vend/rowan" }
++lsp-server = { path = "../vend/lsp-server" }
++plc10 = { package = "parking_lot_core", path = "../vend/plc10" }
++dirs-sys = { path = "../rcrates/dirs-sys-0.5.0" }
++jobserver = { path = "../rcrates/jobserver-0.1.34" }
++memmap2 = { path = "../rcrates/memmap2-0.9.11" }
++libloading = { path = "../rcrates/libloading-0.9.0" }
++filetime = { path = "../rcrates/filetime-0.2.29" }
++libc = { path = "../libc-classic-mac-aux" }
++parking_lot_core = { path = "../rcrates/parking_lot_core-0.9.12" }
++salsa = { path = "../vend/salsa" }
+ # rowan = { path = "../rowan" }
+ 
+ # line-index = { path = "lib/line-index" }
+@@ -235,3 +247,4 @@ print_stderr = "warn"
+ 
+ rc_buffer = "warn"
+ str_to_string = "warn"
++
+diff --git a/crates/base-db/src/change.rs b/crates/base-db/src/change.rs
+index 4d4bf78..2196525 100644
+--- a/crates/base-db/src/change.rs
++++ b/crates/base-db/src/change.rs
+@@ -55,14 +55,35 @@ impl FileChange {
+         if let Some(roots) = self.roots {
+             let mut local_roots = FxHashSet::default();
+             let mut library_roots = FxHashSet::default();
++            // The last root holds the files that belong to no folder. They can move to another.
++            let rest = roots.len() - 1;
++            let mut next = LibraryRoots::get(db)
++                .roots(db)
++                .iter()
++                .filter(|it| it.0 < crate::CHANGING)
++                .map(|it| it.0 + 1)
++                .max()
++                .unwrap_or(0);
+             for (idx, root) in roots.into_iter().enumerate() {
+-                let root_id = SourceRootId(idx as u32);
++                // Libraries that never change keep the root that they have.
++                let frozen = crate::frozen_libraries();
++                let root_id = if !frozen {
++                    SourceRootId(idx as u32)
++                } else if idx == rest || !root.is_library {
++                    SourceRootId(crate::CHANGING + idx as u32)
++                } else if let Some(id) = root.iter().find_map(|file| db.known_source_root(file)).filter(|id| id.0 < crate::CHANGING) {
++                    id
++                } else {
++                    next += 1;
++                    SourceRootId(next - 1)
++                };
+                 if root.is_library {
+                     library_roots.insert(root_id);
+                 } else {
+                     local_roots.insert(root_id);
+                 }
+-                let durability = source_root_durability(&root);
++                let durability =
++                    if frozen && idx == rest { Durability::LOW } else { source_root_durability(&root) };
+                 for file_id in root.iter() {
+                     db.set_file_source_root_with_durability(file_id, root_id, durability);
+                 }
+@@ -77,7 +98,11 @@ impl FileChange {
+             let source_root_id = db.file_source_root(file_id);
+             let source_root = db.source_root(source_root_id.source_root_id(db));
+ 
+-            let durability = file_text_durability(&source_root.source_root(db));
++            let durability = if source_root_id.source_root_id(db).0 >= crate::CHANGING {
++                Durability::LOW
++            } else {
++                file_text_durability(&source_root.source_root(db))
++            };
+             // XXX: can't actually remove the file, just reset the text
+             let text = text.unwrap_or_default();
+             db.set_file_text_with_durability(file_id, &text, durability)
+@@ -91,9 +116,9 @@ impl FileChange {
+ }
+ 
+ fn source_root_durability(source_root: &SourceRoot) -> Durability {
+-    if source_root.is_library { Durability::MEDIUM } else { Durability::LOW }
++    if source_root.is_library { crate::library_durability(Durability::MEDIUM) } else { Durability::LOW }
+ }
+ 
+ fn file_text_durability(source_root: &SourceRoot) -> Durability {
+-    if source_root.is_library { Durability::HIGH } else { Durability::LOW }
++    if source_root.is_library { crate::library_durability(Durability::HIGH) } else { Durability::LOW }
+ }
+diff --git a/crates/base-db/src/editioned_file_id.rs b/crates/base-db/src/editioned_file_id.rs
+index 6b32469..8a92e76 100644
+--- a/crates/base-db/src/editioned_file_id.rs
++++ b/crates/base-db/src/editioned_file_id.rs
+@@ -20,7 +20,7 @@ pub struct EditionedFileId {
+ #[salsa::tracked]
+ impl EditionedFileId {
+     #[salsa::tracked(lru = 128, returns(clone))]
+-    pub fn parse(self, db: &dyn SourceDatabase) -> syntax::Parse<ast::SourceFile> {
++    fn parse_kept(self, db: &dyn SourceDatabase) -> syntax::Parse<ast::SourceFile> {
+         let _p = tracing::info_span!("parse", ?self).entered();
+         let (file_id, edition) = self.unpack(db);
+         let text = db.file_text(file_id).text(db);
+@@ -38,7 +38,51 @@ impl EditionedFileId {
+     }
+ }
+ 
++/// Experiment: the last few syntax trees, dropped at once and not at the next revision.
++/// The key has the text itself, so a tree is never used for another text.
++type Trees = std::collections::VecDeque<(EditionedFileId, triomphe::Arc<str>, syntax::Parse<ast::SourceFile>)>;
++static TREES: std::sync::Mutex<Trees> = std::sync::Mutex::new(Trees::new());
++
++/// Drops the syntax trees that are kept.
++pub fn forget_trees() {
++    TREES.lock().unwrap().clear();
++}
++
++fn tree_limit() -> usize {
++    static LIMIT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
++    *LIMIT.get_or_init(|| std::env::var("RA_TREES").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
++}
++
+ impl EditionedFileId {
++    /// The syntax tree of the file. The caller gets a dependency on the file's text.
++    pub fn parse(self, db: &dyn SourceDatabase) -> syntax::Parse<ast::SourceFile> {
++        let limit = tree_limit();
++        if limit == 0 {
++            return self.parse_kept(db);
++        }
++        let (file_id, edition) = self.unpack(db);
++        let text = db.file_text(file_id).text(db);
++        {
++            let mut trees = TREES.lock().unwrap();
++            if let Some(at) = trees.iter().position(|(id, t, _)| *id == self && triomphe::Arc::ptr_eq(t, text)) {
++                let entry = trees.remove(at).unwrap();
++                let tree = entry.2.clone();
++                trees.push_back(entry);
++                return tree;
++            }
++        }
++        let tree = ast::SourceFile::parse(text, edition);
++        let mut old = Vec::new();
++        {
++            let mut trees = TREES.lock().unwrap();
++            trees.push_back((self, text.clone(), tree.clone()));
++            while trees.len() > limit {
++                old.extend(trees.pop_front());
++            }
++        }
++        tree
++    }
++
+     #[inline]
+     pub fn new(db: &dyn Database, file_id: FileId, edition: Edition) -> Self {
+         Self::from_span_file_id(db, span::EditionedFileId::new(file_id, edition))
+diff --git a/crates/base-db/src/input.rs b/crates/base-db/src/input.rs
+index e4a3f66..b46cc23 100644
+--- a/crates/base-db/src/input.rs
++++ b/crates/base-db/src/input.rs
+@@ -716,7 +716,18 @@ impl CrateGraphBuilder {
+ 
+             let unique_crate_data =
+                 UniqueCrateData { root_file_id: krate.basic.root_file_id, disambiguator };
++            // Where the files are says it, as a `rust-project.json` calls all of its crates local.
++            let library = db
++                .known_source_root(crate_data.root_file_id)
++                .is_some_and(|it| it.0 < crate::CHANGING)
++                && std::env::var_os("RA_THAW").is_none();
++            let durability = if library {
++                crate::library_durability(Durability::MEDIUM)
++            } else {
++                Durability::MEDIUM
++            };
+             let crate_input = match crates_map.0.entry(unique_crate_data) {
++                Entry::Occupied(entry) if durability == Durability::NEVER_CHANGE => *entry.get(),
+                 Entry::Occupied(entry) => {
+                     let old_crate = *entry.get();
+                     if crate_data != *old_crate.data(db) {
+@@ -756,7 +767,7 @@ impl CrateGraphBuilder {
+                         krate.cfg_options.clone(),
+                         krate.env.clone(),
+                     )
+-                    .durability(Durability::MEDIUM)
++                    .durability(durability)
+                     .new(db);
+                     entry.insert(input);
+                     input
+diff --git a/crates/base-db/src/lib.rs b/crates/base-db/src/lib.rs
+index e47ba9b..06ede55 100644
+--- a/crates/base-db/src/lib.rs
++++ b/crates/base-db/src/lib.rs
+@@ -12,6 +12,7 @@ use span::TextSize;
+ 
+ mod change;
+ mod editioned_file_id;
++pub use editioned_file_id::forget_trees;
+ mod input;
+ pub mod target;
+ 
+@@ -106,6 +107,7 @@ impl Files {
+         durability: Durability,
+     ) {
+         match self.files.entry(file_id) {
++            Entry::Occupied(_) if durability == Durability::NEVER_CHANGE => {}
+             Entry::Occupied(mut occupied) => {
+                 occupied.get_mut().set_text(db).with_durability(durability).to(Arc::from(text));
+             }
+@@ -137,6 +139,7 @@ impl Files {
+         durability: Durability,
+     ) {
+         match self.source_roots.entry(source_root_id) {
++            Entry::Occupied(_) if durability == Durability::NEVER_CHANGE => {}
+             Entry::Occupied(mut occupied) => {
+                 occupied.get_mut().set_source_root(db).with_durability(durability).to(source_root);
+             }
+@@ -164,6 +167,10 @@ impl Files {
+         *file_source_root
+     }
+ 
++    pub fn known_source_root(&self, db: &dyn SourceDatabase, id: vfs::FileId) -> Option<SourceRootId> {
++        self.file_source_roots.get(&id).map(|it| it.source_root_id(db))
++    }
++
+     fn path_for_file(&self, db: &dyn SourceDatabase, id: vfs::FileId) -> Option<vfs::VfsPath> {
+         for source_root in &*self.source_roots {
+             let source_root = *source_root.value();
+@@ -182,6 +189,9 @@ impl Files {
+         durability: Durability,
+     ) {
+         match self.file_source_roots.entry(id) {
++            // A library's file stays there, also while the project is not known yet.
++            Entry::Occupied(occupied)
++                if frozen_libraries() && occupied.get().source_root_id(db).0 < CHANGING => {}
+             Entry::Occupied(mut occupied) => {
+                 occupied
+                     .get_mut()
+@@ -198,6 +208,21 @@ impl Files {
+     }
+ }
+ 
++/// Whether libraries are taken to never change while the program runs (`RA_FREEZE=1`). What is
++/// worked out from them alone is then never checked again, nor are its inputs written down.
++pub fn frozen_libraries() -> bool {
++    static FROZEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *FROZEN.get_or_init(|| std::env::var_os("RA_FREEZE").is_some_and(|it| it == "1"))
++}
++
++/// With frozen libraries, the roots from this number on are the project's own.
++pub(crate) const CHANGING: u32 = 0x4000_0000;
++
++/// The durability of what belongs to a library.
++pub fn library_durability(otherwise: Durability) -> Durability {
++    if frozen_libraries() { Durability::NEVER_CHANGE } else { otherwise }
++}
++
+ /// The set of roots for crates.io libraries.
+ /// Files in libraries are assumed to never change.
+ #[salsa::input(singleton, debug)]
+@@ -259,6 +284,9 @@ pub trait SourceDatabase: salsa::Database + std::fmt::Debug {
+         durability: Durability,
+     );
+ 
++    /// The root of the file, if it has one yet.
++    fn known_source_root(&self, id: vfs::FileId) -> Option<SourceRootId>;
++
+     /// Source root of the file.
+     fn set_source_root_with_durability(
+         &mut self,
+diff --git a/crates/hir-def/src/expr_store/lower.rs b/crates/hir-def/src/expr_store/lower.rs
+index 2561558..7ecf4c6 100644
+--- a/crates/hir-def/src/expr_store/lower.rs
++++ b/crates/hir-def/src/expr_store/lower.rs
+@@ -128,7 +128,7 @@ pub(super) fn lower_body(
+ 
+             collector.missing_expr()
+         });
+-        let (store, source_map) = collector.store.finish();
++        let (store, source_map) = collector.finish_store();
+         return (
+             Body { store, params: params.into_boxed_slice(), self_param },
+             BodySourceMap { self_param: source_map_self_param, store: source_map },
+@@ -200,7 +200,7 @@ pub(super) fn lower_body(
+         )
+     });
+ 
+-    let (store, source_map) = collector.store.finish();
++    let (store, source_map) = collector.finish_store();
+     (
+         Body { store, params: params.into_boxed_slice(), self_param },
+         BodySourceMap { self_param: source_map_self_param, store: source_map },
+@@ -250,7 +250,7 @@ pub(crate) fn lower_type_ref(
+         ExprCollector::new(db, module, type_ref.file_id, LoweringMode::Analysis);
+     let type_ref =
+         expr_collector.lower_type_ref_opt(type_ref.value, &mut ExprCollector::impl_trait_allocator);
+-    let (store, source_map) = expr_collector.store.finish();
++    let (store, source_map) = expr_collector.finish_store();
+     (store, source_map, type_ref)
+ }
+ 
+@@ -267,7 +267,7 @@ pub fn lower_generic_params(
+     let mut collector = generics::GenericParamsCollector::new(def);
+     collector.lower(&mut expr_collector, param_list, where_clause);
+     let params = collector.finish();
+-    let (store, source_map) = expr_collector.store.finish();
++    let (store, source_map) = expr_collector.finish_store();
+     (store, params, source_map)
+ }
+ 
+@@ -296,7 +296,7 @@ pub(crate) fn lower_impl(
+         impl_syntax.value.where_clause(),
+     );
+     let params = collector.finish();
+-    let (store, source_map) = expr_collector.store.finish();
++    let (store, source_map) = expr_collector.finish_store();
+     (store, source_map, self_ty, trait_, params)
+ }
+ 
+@@ -319,7 +319,7 @@ pub(crate) fn lower_trait(
+         trait_syntax.value.where_clause(),
+     );
+     let params = collector.finish();
+-    let (store, source_map) = expr_collector.store.finish();
++    let (store, source_map) = expr_collector.finish_store();
+     (store, source_map, params)
+ }
+ 
+@@ -370,7 +370,7 @@ pub(crate) fn lower_type_alias(
+                 .push(ExpressionStoreDiagnostics::MissingBody { node, kind });
+         }
+     };
+-    let (store, source_map) = expr_collector.store.finish();
++    let (store, source_map) = expr_collector.finish_store();
+     (store, source_map, params, bounds, type_ref)
+ }
+ 
+@@ -493,7 +493,7 @@ pub(crate) fn lower_function(
+     } else {
+         return_type
+     };
+-    let (store, source_map) = expr_collector.store.finish();
++    let (store, source_map) = expr_collector.finish_store();
+     (
+         store,
+         source_map,
+@@ -667,6 +667,15 @@ impl NamedLifetimeStore {
+ }
+ 
+ impl<'db> ExprCollector<'db> {
++    /// Experiment (RA_NO_LIB_MAPS): for a library, without the table from the parts of an item back to its source.
++    fn finish_store(self) -> (ExpressionStore, ExpressionStoreSourceMap) {
++        static LEAN: std::sync::LazyLock<bool> =
++            std::sync::LazyLock::new(|| std::env::var_os("RA_NO_LIB_MAPS").is_some());
++        let lean = *LEAN && !self.krate.data(self.db).origin.is_local();
++        let (store, map) = self.store.finish();
++        (store, if lean { ExpressionStoreSourceMap::default() } else { map })
++    }
++
+     pub fn new(
+         db: &dyn SourceDatabase,
+         module: ModuleId,
+diff --git a/crates/hir-def/src/lib.rs b/crates/hir-def/src/lib.rs
+index 33f99a9..ac732dd 100644
+--- a/crates/hir-def/src/lib.rs
++++ b/crates/hir-def/src/lib.rs
+@@ -114,7 +114,7 @@ pub(crate) struct ExpandProcAttrMacros {
+ pub fn set_expand_proc_attr_macros(db: &mut dyn SourceDatabase, enabled: bool) {
+     if let Some(expand_proc_attr_macros) = ExpandProcAttrMacros::try_get(db) {
+         if expand_proc_attr_macros.enabled(db) != enabled {
+-            expand_proc_attr_macros.set_enabled(db).with_durability(Durability::HIGH).to(enabled);
++            expand_proc_attr_macros.set_enabled(db).with_durability(base_db::library_durability(Durability::HIGH)).to(enabled);
+         }
+     } else {
+         _ = ExpandProcAttrMacros::builder(enabled).durability(Durability::HIGH).new(db);
+diff --git a/crates/hir-def/src/nameres/collector.rs b/crates/hir-def/src/nameres/collector.rs
+index 236b752..26664f6 100644
+--- a/crates/hir-def/src/nameres/collector.rs
++++ b/crates/hir-def/src/nameres/collector.rs
+@@ -1726,7 +1726,14 @@ impl<'db> DefCollector<'db> {
+     ) {
+         if depth > self.def_map.recursion_limit() {
+             cov_mark::hit!(macro_expansion_overflow);
+-            tracing::warn!("macro expansion is too deep");
++            {
++                let loc = macro_call_id.loc(self.db);
++                let macro_ = match &loc.kind {
++                    hir_expand::MacroCallKind::FnLike { ast_id, .. } => format!("{:?}", syntax::AstNode::syntax(&ast_id.to_node(self.db)).text()),
++                    it => format!("{it:?}"),
++                };
++                tracing::warn!(krate = ?self.def_map.krate.extra_data(self.db).display_name, macro_, "macro expansion is too deep");
++            }
+             return;
+         }
+         let file_id = macro_call_id.into();
+diff --git a/crates/hir-def/src/test_db.rs b/crates/hir-def/src/test_db.rs
+index 4433522..99c3c7e 100644
+--- a/crates/hir-def/src/test_db.rs
++++ b/crates/hir-def/src/test_db.rs
+@@ -120,6 +120,10 @@ impl SourceDatabase for TestDB {
+         files.set_source_root_with_durability(self, source_root_id, source_root, durability);
+     }
+ 
++    fn known_source_root(&self, id: vfs::FileId) -> Option<SourceRootId> {
++        self.files.known_source_root(self, id)
++    }
++
+     fn file_source_root(&self, id: base_db::FileId) -> FileSourceRootInput {
+         self.files.file_source_root(self, id)
+     }
+diff --git a/crates/hir-expand/src/proc_macro.rs b/crates/hir-expand/src/proc_macro.rs
+index f4a259d..2828443 100644
+--- a/crates/hir-expand/src/proc_macro.rs
++++ b/crates/hir-expand/src/proc_macro.rs
+@@ -92,10 +92,18 @@ impl ProcMacrosBuilder {
+             .map(|(krate, proc_macro)| (crates_id_map[&krate], proc_macro))
+             .collect::<FxHashMap<_, _>>();
+         map.shrink_to_fit();
++        if base_db::frozen_libraries() {
++            // There is no server for procedural macros: what is known of them never changes.
++            static SET: std::sync::Once = std::sync::Once::new();
++            if SET.is_completed() {
++                return;
++            }
++            SET.call_once(|| ());
++        }
+         ProcMacros::try_get(db)
+             .unwrap_or_else(|| ProcMacros::new(db, Default::default()))
+             .set_by_crate(db)
+-            .with_durability(Durability::HIGH)
++            .with_durability(base_db::library_durability(Durability::HIGH))
+             .to(map);
+     }
+ }
+diff --git a/crates/hir-ty/src/next_solver/generic_arg.rs b/crates/hir-ty/src/next_solver/generic_arg.rs
+index 1e1df45..47dbc1f 100644
+--- a/crates/hir-ty/src/next_solver/generic_arg.rs
++++ b/crates/hir-ty/src/next_solver/generic_arg.rs
+@@ -33,7 +33,14 @@ use super::{
+ pub type GenericArgKind<'db> = rustc_type_ir::GenericArgKind<DbInterner<'db>>;
+ pub type TermKind<'db> = rustc_type_ir::TermKind<DbInterner<'db>>;
+ 
+-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
++impl std::hash::Hash for GenericArgImpl<'_> {
++    #[inline]
++    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
++        state.write_usize(intern::place(self.ptr.as_ptr().addr()));
++    }
++}
++
++#[derive(Clone, Copy, PartialEq, Eq)]
+ struct GenericArgImpl<'db> {
+     /// # Invariant
+     ///
+diff --git a/crates/hir/src/export.rs b/crates/hir/src/export.rs
+new file mode 100644
+index 0000000..57d4e26
+--- /dev/null
++++ b/crates/hir/src/export.rs
+@@ -0,0 +1,352 @@
++//! Writes what a small completion engine needs to know about all crates, one item per line.
++use std::fmt::Write;
++
++use hir_def::{AdtId, GenericDefId, ItemContainerId, TraitId};
++use hir_ide::next_solver::{Clause, Ty};
++use rustc_type_ir::{
++    AliasTyKind, ClauseKind, ExistentialPredicate, GenericArgKind,
++    inherent::IntoKind,
++};
++
++use super::*;
++
++struct Ex<'db> {
++    db: &'db dyn HirDatabase,
++    adts: FxHashMap<AdtId, usize>,
++    traits: FxHashMap<TraitId, usize>,
++    out: String,
++    open: Vec<Ty<'db>>,
++}
++
++pub fn export(db: &dyn HirDatabase) -> String {
++    let mut e = Ex { db, adts: Default::default(), traits: Default::default(), out: String::new(), open: Vec::new() };
++    let mut mods = FxHashMap::default();
++    let mut order = Vec::new();
++    for k in Crate::all(db) {
++        for m in k.modules(db) {
++            mods.insert(m, order.len());
++            order.push(m);
++        }
++    }
++    for (i, m) in order.iter().enumerate() {
++        let krate = m.krate(db);
++        let name = m.name(db).map(|n| n.as_str().to_owned()).unwrap_or_else(|| {
++            krate.display_name(db).map(|n| n.to_string()).unwrap_or_default()
++        });
++        let parent = m.parent(db).and_then(|p| mods.get(&p).copied());
++        _ = writeln!(
++            e.out, "M\t{i}\t{}\t{name}\t{}", parent.map_or(-1, |p| p as i64),
++            0
++        );
++    }
++    // names, as another crate sees them
++    for (i, m) in order.iter().enumerate() {
++        for (name, def) in m.id.def_map(db)[m.id].scope.entries() {
++            let public = def.filter_visibility(|v| v == Visibility::Public);
++            let def = public;
++            for d in ScopeDef::all_items(def) {
++                let (kind, payload) = match d {
++                    ScopeDef::ModuleDef(ModuleDef::Module(m)) => match mods.get(&m) {
++                        Some(m) => ("mod", m.to_string()),
++                        None => continue,
++                    },
++                    ScopeDef::ModuleDef(ModuleDef::Adt(a)) => ("adt", e.adt(a.into()).to_string()),
++                    ScopeDef::ModuleDef(ModuleDef::Trait(t)) => ("trait", e.trait_(t.id).to_string()),
++                    ScopeDef::ModuleDef(ModuleDef::Function(f)) => ("fn", e.function(f)),
++                    ScopeDef::ModuleDef(ModuleDef::Const(c)) => ("const", e.ty(c.ty(db).ty.skip_binder())),
++                    ScopeDef::ModuleDef(ModuleDef::Static(c)) => ("static", e.ty(c.ty(db).ty.skip_binder())),
++                    ScopeDef::ModuleDef(ModuleDef::TypeAlias(c)) => ("type", e.ty(c.ty(db).ty.skip_binder())),
++                    ScopeDef::ModuleDef(ModuleDef::EnumVariant(v)) => {
++                        ("variant", e.adt(AdtId::from(v.parent_enum(db).id)).to_string())
++                    }
++                    ScopeDef::ModuleDef(ModuleDef::BuiltinType(_)) => ("prim", String::new()),
++                    ScopeDef::ModuleDef(ModuleDef::Macro(m)) => {
++                        (if m.is_fn_like(db) { "macro" } else { "attr" }, String::new())
++                    }
++                    _ => continue,
++                };
++                _ = writeln!(e.out, "S\t{i}\t{kind}\t{}\t{payload}", name.as_str());
++            }
++        }
++    }
++    let mut n = 0;
++    for k in Crate::all(db) {
++        for im in Impl::all_in_crate(db, k) {
++            if im.is_negative(db) {
++                continue;
++            }
++            e.impl_(im, n);
++            n += 1;
++        }
++    }
++    // everything that was named on the way
++    let (mut a, mut t) = (0, 0);
++    loop {
++        let adts: Vec<_> = e.adts.iter().filter(|x| *x.1 >= a).map(|(k, v)| (*v, *k)).sorted().collect();
++        let traits: Vec<_> = e.traits.iter().filter(|x| *x.1 >= t).map(|(k, v)| (*v, *k)).sorted().collect();
++        if adts.is_empty() && traits.is_empty() {
++            return e.out;
++        }
++        (a, t) = (e.adts.len(), e.traits.len());
++        for (i, id) in adts {
++            e.adt_def(i, Adt::from(id), &mods);
++        }
++        for (i, id) in traits {
++            e.trait_def(i, Trait::from(id), &mods);
++        }
++    }
++}
++
++impl<'db> Ex<'db> {
++    fn adt(&mut self, a: AdtId) -> usize {
++        let n = self.adts.len();
++        *self.adts.entry(a).or_insert(n)
++    }
++    fn trait_(&mut self, t: TraitId) -> usize {
++        let n = self.traits.len();
++        *self.traits.entry(t).or_insert(n)
++    }
++    fn ty(&mut self, t: Ty<'db>) -> String {
++        let mut s = String::new();
++        self.put(t, &mut s);
++        s.pop();
++        s
++    }
++    fn args(&mut self, args: &[next_solver::GenericArg<'db>], s: &mut String) {
++        for a in args {
++            match a.kind() {
++                GenericArgKind::Type(t) => self.put(t, s),
++                GenericArgKind::Lifetime(_) => s.push_str("L "),
++                GenericArgKind::Const(c) => {
++                    _ = match c.kind() {
++                        rustc_type_ir::ConstKind::Param(p) => write!(s, "P{} ", p.index),
++                        _ => write!(s, "C ") ,
++                    }
++                }
++            }
++        }
++    }
++    fn put(&mut self, t: Ty<'db>, s: &mut String) {
++        _ = match t.kind() {
++            TyKind::Bool => write!(s, "bool "),
++            TyKind::Char => write!(s, "char "),
++            TyKind::Str => write!(s, "str "),
++            TyKind::Never => write!(s, "! "),
++            TyKind::Int(i) => write!(s, "{} ", i.name_str()),
++            TyKind::Uint(i) => write!(s, "{} ", i.name_str()),
++            TyKind::Float(i) => write!(s, "{} ", i.name_str()),
++            TyKind::Adt(def, args) => {
++                let i = self.adt(def.def_id());
++                _ = write!(s, "A{i}/{} ", args.as_slice().len());
++                return self.args(args.as_slice(), s);
++            }
++            TyKind::Param(p) => write!(s, "P{} ", p.index),
++            TyKind::Ref(_, t, m) => {
++                s.push_str(if m.is_mut() { "&m " } else { "& " });
++                return self.put(t, s);
++            }
++            TyKind::RawPtr(t, m) => {
++                s.push_str(if m.is_mut() { "*m " } else { "* " });
++                return self.put(t, s);
++            }
++            TyKind::Slice(t) => {
++                s.push_str("[] ");
++                return self.put(t, s);
++            }
++            TyKind::Array(t, _) => {
++                s.push_str("[n] ");
++                return self.put(t, s);
++            }
++            TyKind::Tuple(ts) => {
++                _ = write!(s, "T{} ", ts.as_slice().len());
++                return ts.as_slice().iter().for_each(|t| self.put(*t, s));
++            }
++            TyKind::FnPtr(sig, _) => {
++                let io = sig.skip_binder().inputs_and_output;
++                _ = write!(s, "F{} ", io.as_slice().len());
++                return io.as_slice().iter().for_each(|t| self.put(*t, s));
++            }
++            TyKind::Alias(al) => match al.kind {
++                AliasTyKind::Projection { def_id } => {
++                    let id = def_id.0;
++                    let loc = id.lookup(self.db);
++                    let name = TypeAlias::from(id).name(self.db);
++                    match loc.container {
++                        ItemContainerId::TraitId(t) => {
++                            let t = self.trait_(t);
++                            let a = al.args.as_slice();
++                            _ = write!(s, "J{t}.{}/{} ", name.as_str(), a.len());
++                            return self.args(a, s);
++                        }
++                        _ => write!(s, "? "),
++                    }
++                }
++                AliasTyKind::Opaque { .. } if self.open.contains(&t) => write!(s, "? "),
++                AliasTyKind::Opaque { .. } => {
++                    self.open.push(t);
++                    let bounds = t.impl_trait_bounds(self.db).unwrap_or_default();
++                    let b: Vec<_> = bounds.into_iter().filter_map(|c| self.clause(c)).collect();
++                    self.open.pop();
++                    _ = write!(s, "O{} ", b.len());
++                    b.iter().for_each(|b| s.push_str(b));
++                    Ok(())
++                }
++                _ => write!(s, "? "),
++            },
++            TyKind::Dynamic(preds, _) => {
++                let mut b = Vec::new();
++                for p in preds.as_slice() {
++                    match p.skip_binder() {
++                        ExistentialPredicate::Trait(t) => {
++                            let i = self.trait_(t.def_id.0);
++                            let a = t.args.as_slice();
++                            let mut x = format!("B{i}/{} ? ", a.len() + 1);
++                            self.args(a, &mut x);
++                            b.push(x);
++                        }
++                        ExistentialPredicate::AutoTrait(t) => {
++                            b.push(format!("B{}/1 ? ", self.trait_(t.0)));
++                        }
++                        _ => {}
++                    }
++                }
++                _ = write!(s, "D{} ", b.len());
++                b.iter().for_each(|b| s.push_str(b));
++                Ok(())
++            }
++            _ => write!(s, "? "),
++        };
++    }
++    fn clause(&mut self, c: Clause<'db>) -> Option<String> {
++        let mut s = String::new();
++        match c.kind().skip_binder() {
++            ClauseKind::Trait(t) => {
++                let i = self.trait_(t.def_id().0);
++                let a = t.trait_ref.args.as_slice();
++                _ = write!(s, "B{i}/{} ", a.len());
++                self.args(a, &mut s);
++            }
++            ClauseKind::Projection(p) => {
++                let a = p.projection_term.args.as_slice();
++                let SolverDefId::TypeAliasId(id) = p.projection_term.def_id() else { return None };
++                let ItemContainerId::TraitId(t) = id.lookup(self.db).container else { return None };
++                let name = TypeAlias::from(id).name(self.db);
++                _ = write!(s, "E{}.{}/{} ", self.trait_(t), name.as_str(), a.len());
++                self.args(a, &mut s);
++                self.put(p.term.as_type()?, &mut s);
++            }
++            _ => return None,
++        }
++        Some(s)
++    }
++    fn preds(&mut self, def: GenericDefId) -> String {
++        let v: Vec<_> = GenericPredicates::query_own_explicit(self.db, def)
++            .skip_binder()
++            .filter_map(|c| self.clause(c))
++            .map(|c| c.trim_end().to_owned())
++            .collect();
++        v.join(";")
++    }
++    fn gens(&self, def: GenericDef) -> String {
++        def.params(self.db).iter().map(|p| match p {
++            GenericParam::TypeParam(_) => 'T',
++            GenericParam::ConstParam(_) => 'C',
++            GenericParam::LifetimeParam(_) => 'L',
++        }).collect()
++    }
++    /// self kind, generics, parameter types and result, where clauses
++    fn function(&mut self, f: Function) -> String {
++        let db = self.db;
++        let (_, sig) = f.erased_fn_sig(db);
++        let io: Vec<_> = sig.inputs_and_output.as_slice().iter().map(|t| self.ty(*t)).collect();
++        let AnyFunctionId::FunctionId(id) = f.id else { return String::new() };
++        format!(
++            "{}\t{}\t{}\t{}",
++            f.has_self_param(db) as u8 + 2 * f.attrs(db).contains(AttrFlags::IS_DOC_HIDDEN) as u8, self.gens(f.into()), io.join(";"), self.preds(id.into())
++        )
++    }
++    fn items(&mut self, owner: &str, items: Vec<AssocItem>, all: bool) {
++        for i in items {
++            let public = all || i.visibility(self.db) == Visibility::Public;
++            match i {
++                AssocItem::Function(f) if public => {
++                    let s = self.function(f);
++                    _ = writeln!(self.out, "N\t{owner}\t{}\t{s}", f.name(self.db).as_str());
++                }
++                AssocItem::Const(c) if public => {
++                    let t = self.ty(c.ty(self.db).ty.skip_binder());
++                    let n = c.name(self.db);
++                    _ = writeln!(self.out, "C\t{owner}\t{}\t{t}", n.as_ref().map_or("_", |n| n.as_str()));
++                }
++                _ => {}
++            }
++        }
++    }
++    fn impl_(&mut self, im: Impl, n: usize) {
++        let db = self.db;
++        let st = self.ty(im.self_ty(db).ty.skip_binder());
++        let tr = im.trait_ref(db).map(|t| {
++            let i = self.trait_(t.trait_ref.def_id.0);
++            let a = t.trait_ref.args.as_slice();
++            let mut s = format!("B{i}/{} ", a.len());
++            self.args(a, &mut s);
++            s.trim_end().to_owned()
++        });
++        let preds = match im.id {
++            AnyImplId::ImplId(id) => self.preds(id.into()),
++            _ => String::new(),
++        };
++        let gens = match im.id {
++            AnyImplId::ImplId(_) => self.gens(im.into()),
++            _ => String::new(),
++        };
++        _ = writeln!(self.out, "I\t{n}\t{gens}\t{st}\t{}\t{preds}", tr.as_deref().unwrap_or("-"));
++        if tr.is_none() {
++            self.items(&format!("i{n}"), im.items(db), false);
++        } else {
++            for i in im.items(db) {
++                if let AssocItem::TypeAlias(a) = i {
++                    let t = self.ty(a.ty(db).ty.skip_binder());
++                    _ = writeln!(self.out, "X\t{n}\t{}\t{t}", a.name(db).as_str());
++                }
++            }
++        }
++    }
++    fn adt_def(&mut self, i: usize, a: Adt, mods: &FxHashMap<Module, usize>) {
++        let db = self.db;
++        let m = mods.get(&a.module(db)).map_or(-1, |m| *m as i64);
++        let g = self.gens(a.into());
++        let kind = match a { Adt::Struct(_) => 's', Adt::Enum(_) => 'e', Adt::Union(_) => 'u' };
++        _ = writeln!(self.out, "A\t{i}\t{m}\t{kind}\t{}\t{g}", a.name(db).as_str());
++        let fields = match a {
++            Adt::Struct(s) => s.fields(db),
++            Adt::Union(s) => s.fields(db),
++            Adt::Enum(e) => {
++                for v in e.variants(db) {
++                    let f: Vec<_> = v.fields(db).into_iter().map(|f| self.ty(f.ty(db).ty.skip_binder())).collect();
++                    _ = writeln!(self.out, "V\t{i}\t{}\t{}", v.name(db).as_str(), f.join(";"));
++                }
++                Vec::new()
++            }
++        };
++        let local = false;
++        for f in fields {
++            if local || f.visibility(db) == Visibility::Public {
++                let t = self.ty(f.ty(db).ty.skip_binder());
++                _ = writeln!(self.out, "D\t{i}\t{}\t{t}", f.name(db).as_str());
++            }
++        }
++    }
++    fn trait_def(&mut self, i: usize, t: Trait, mods: &FxHashMap<Module, usize>) {
++        let db = self.db;
++        let m = mods.get(&t.module(db)).map_or(-1, |m| *m as i64);
++        let (g, p) = (self.gens(t.into()), self.preds(t.id.into()));
++        _ = writeln!(self.out, "T\t{i}\t{m}\t{}\t{g}\t{p}", t.name(db).as_str());
++        for a in t.items(db) {
++            if let AssocItem::TypeAlias(a) = a {
++                _ = writeln!(self.out, "Y\t{i}\t{}", a.name(db).as_str());
++            }
++        }
++        self.items(&format!("t{i}"), t.items(db), true);
++    }
++}
+diff --git a/crates/hir/src/lib.rs b/crates/hir/src/lib.rs
+index 081590c..89b63a9 100644
+--- a/crates/hir/src/lib.rs
++++ b/crates/hir/src/lib.rs
+@@ -23,6 +23,7 @@
+ extern crate ra_ap_rustc_type_ir as rustc_type_ir;
+ 
+ mod attrs;
++pub mod export;
+ mod from_id;
+ mod has_source;
+ mod semantics;
+diff --git a/crates/ide-db/src/lib.rs b/crates/ide-db/src/lib.rs
+index db414d6..49278eb 100644
+--- a/crates/ide-db/src/lib.rs
++++ b/crates/ide-db/src/lib.rs
+@@ -156,6 +156,10 @@ impl SourceDatabase for RootDatabase {
+         files.set_source_root_with_durability(self, source_root_id, source_root, durability);
+     }
+ 
++    fn known_source_root(&self, id: vfs::FileId) -> Option<SourceRootId> {
++        self.files.known_source_root(self, id)
++    }
++
+     fn file_source_root(&self, id: vfs::FileId) -> FileSourceRootInput {
+         self.files.file_source_root(self, id)
+     }
+diff --git a/crates/ide-db/src/prime_caches.rs b/crates/ide-db/src/prime_caches.rs
+index 5183875..e7b883b 100644
+--- a/crates/ide-db/src/prime_caches.rs
++++ b/crates/ide-db/src/prime_caches.rs
+@@ -339,3 +339,30 @@ fn crate_name(db: &RootDatabase, krate: Crate) -> Symbol {
+         .cloned()
+         .unwrap_or_else(|| sym::Integer::get(salsa::plumbing::AsId::as_id(&krate).index() as usize))
+ }
++
++/// Experiment: the def map (step 0) or the trait impls and lang items (step 1) of one crate.
++pub fn prime_one(db: &RootDatabase, krate: Crate, step: u8) {
++    if step == 0 {
++        _ = hir::crate_def_map(db, krate);
++    } else {
++        hir::attach_db(db, || _ = hir::TraitImpls::for_crate(db, krate));
++    }
++}
++
++/// Experiment: bytes in use, and the most there were.
++#[cfg(not(target_vendor = "apple"))]
++pub fn in_use() -> usize {
++    0
++}
++
++/// Experiment: bytes in use, and the most there were.
++#[cfg(target_vendor = "apple")]
++pub fn in_use() -> usize {
++    unsafe extern "C" {
++        fn malloc_zone_statistics(zone: *const u8, out: *mut [usize; 5]);
++    }
++    let mut out = [0; 5];
++    // SAFETY: the system fills four fields, the first of them 32 bits wide.
++    unsafe { malloc_zone_statistics(std::ptr::null(), &mut out) };
++    out[1]
++}
+diff --git a/crates/image/Cargo.toml b/crates/image/Cargo.toml
+new file mode 100644
+index 0000000..58d1e73
+--- /dev/null
++++ b/crates/image/Cargo.toml
+@@ -0,0 +1,15 @@
++[package]
++name = "image"
++version = "0.0.0"
++description = "Saves the analysed libraries as an image of memory, and starts from one."
++authors.workspace = true
++edition.workspace = true
++license.workspace = true
++rust-version.workspace = true
++
++[lib]
++doctest = false
++test = false
++
++[lints.rust]
++unexpected_cfgs = { level = "warn", check-cfg = ["cfg(image_trace)"] }
+diff --git a/crates/image/src/lib.rs b/crates/image/src/lib.rs
+new file mode 100644
+index 0000000..4b08266
+--- /dev/null
++++ b/crates/image/src/lib.rs
+@@ -0,0 +1,384 @@
++//! Saves the analysed libraries as an image of memory, and starts from one.
++//!
++//! [`begin`] makes one block of memory, from which everything is taken afterwards, and [`finish`]
++//! writes it to a file. Two such files, made at different addresses, tell which words are
++//! addresses: those that moved with the block or with the program (`mkimage`). [`open`] loads
++//! the result anywhere, corrects these words, and gives back the roots.
++//!
++//! What is stored in a table by its address has to be hashed by [`place`], which stays the same.
++
++use std::{
++    alloc::{GlobalAlloc, Layout, System},
++    cell::UnsafeCell,
++    fs::File,
++    io::{self, Read, Write},
++    ptr,
++    sync::atomic::{AtomicBool, AtomicUsize, Ordering::*},
++};
++
++mod program;
++
++const WORD: usize = size_of::<usize>();
++const STEP: usize = 2 * WORD;
++const SMALL: usize = 64;
++const CLASSES: usize = SMALL + 4 * usize::BITS as usize;
++const MAGIC: u32 = 0x5241_494d;
++
++static BASE: AtomicUsize = AtomicUsize::new(0);
++static LEN: AtomicUsize = AtomicUsize::new(0);
++static PAUSED: AtomicBool = AtomicBool::new(false);
++static LOCK: AtomicBool = AtomicBool::new(false);
++
++struct Block {
++    top: usize,
++    free: [usize; CLASSES],
++}
++
++struct Shared(UnsafeCell<Block>);
++// SAFETY: only used by the thread that holds `LOCK`.
++unsafe impl Sync for Shared {}
++static BLOCK: Shared = Shared(UnsafeCell::new(Block { top: 0, free: [0; CLASSES] }));
++
++/// The program's allocator: the block first, then the system's.
++pub struct Alloc;
++
++/// The list a size belongs to, and the size it is rounded up to.
++#[inline]
++fn class(size: usize) -> (usize, usize) {
++    let steps = size.div_ceil(STEP).max(1);
++    if steps <= SMALL {
++        return (steps, steps * STEP);
++    }
++    let log = (steps - 1).ilog2() as usize;
++    let quarter = 1 << (log - 2);
++    let part = (steps - 1 - (1 << log)) / quarter;
++    (SMALL + 4 * (log - 6) + part + 1, ((1 << log) + (part + 1) * quarter) * STEP)
++}
++
++fn locked<R>(f: impl FnOnce(&mut Block) -> R) -> R {
++    while LOCK.compare_exchange_weak(false, true, Acquire, Relaxed).is_err() {
++        std::thread::yield_now();
++    }
++    // SAFETY: this thread holds the lock.
++    let result = f(unsafe { &mut *BLOCK.0.get() });
++    LOCK.store(false, Release);
++    result
++}
++
++#[inline]
++fn inside(addr: usize) -> bool {
++    addr.wrapping_sub(BASE.load(Relaxed)) < LEN.load(Relaxed)
++}
++
++// SAFETY: blocks do not overlap: each is new from the top, or was given back.
++unsafe impl GlobalAlloc for Alloc {
++    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++        let len = LEN.load(Relaxed);
++        if len != 0 && !PAUSED.load(Relaxed) {
++            let base = BASE.load(Relaxed);
++            let (list, size) = class(layout.size());
++            let align = layout.align().max(STEP);
++            #[cfg(image_trace)]
++            trace(layout.size());
++            let found = locked(|block| {
++                let first = block.free[list];
++                if first != 0 && align == STEP {
++                    // SAFETY: a free block starts with the place of the next one.
++                    block.free[list] = unsafe { *((base + first) as *const usize) };
++                    return first;
++                }
++                let at = (base + block.top).next_multiple_of(align) - base;
++                if at + size > len {
++                    return 0;
++                }
++                block.top = at + size;
++                at
++            });
++            if found != 0 {
++                #[cfg(image_trace)]
++                check(found, 0, list as u8);
++                return (base + found) as *mut u8;
++            }
++        }
++        // SAFETY: as the caller promises.
++        unsafe { System.alloc(layout) }
++    }
++
++    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
++        if !inside(ptr.addr()) {
++            // SAFETY: it came from there.
++            return unsafe { System.dealloc(ptr, layout) };
++        }
++        let (list, _) = class(layout.size());
++        #[cfg(image_trace)]
++        if !PAUSED.load(Relaxed) {
++            trace(!(ptr.addr() - BASE.load(Relaxed)));
++        }
++        #[cfg(image_trace)]
++        check(ptr.addr() - BASE.load(Relaxed), class(layout.size()).0 as u8, 0);
++        locked(|block| {
++            // SAFETY: the block is free now, and at least two words.
++            unsafe { *ptr.cast::<usize>() = block.free[list] };
++            block.free[list] = ptr.addr() - BASE.load(Relaxed);
++        });
++    }
++
++    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
++        let inside = inside(ptr.addr());
++        if inside && class(layout.size()).0 == class(new_size).0 {
++            return ptr;
++        }
++        if !inside && LEN.load(Relaxed) == 0 {
++            // SAFETY: as the caller promises.
++            return unsafe { System.realloc(ptr, layout, new_size) };
++        }
++        // SAFETY: as the caller promises; both blocks have at least the smaller size.
++        unsafe {
++            let new = self.alloc(Layout::from_size_align_unchecked(new_size, layout.align()));
++            if !new.is_null() {
++                ptr::copy_nonoverlapping(ptr, new, layout.size().min(new_size));
++                self.dealloc(ptr, layout);
++            }
++            new
++        }
++    }
++}
++
++/// Writes down the sizes of what is taken and given back (`RA_TRACE`), or says who does the one
++/// with the number `RA_STOP`: to find out why two runs differ.
++#[cfg(image_trace)]
++fn trace(size: usize) {
++    static COUNT: AtomicUsize = AtomicUsize::new(0);
++    static STOP: AtomicUsize = AtomicUsize::new(0);
++    static LOG: std::sync::OnceLock<Option<File>> = std::sync::OnceLock::new();
++    static mut SIZES: [usize; 4096] = [0; 4096];
++    let n = COUNT.fetch_add(1, Relaxed);
++    if n == 0 {
++        PAUSED.store(true, Relaxed);
++        STOP.store(std::env::var("RA_STOP").ok().and_then(|it| it.parse().ok()).unwrap_or(0), Relaxed);
++        _ = LOG.set(std::env::var("RA_TRACE").ok().and_then(|it| File::create(it).ok()));
++        PAUSED.store(false, Relaxed);
++    }
++    // SAFETY: for one thread, which is the case where it is used.
++    unsafe {
++        SIZES[n % 4096] = size;
++        if n % 4096 == 4095 && let Some(Some(mut log)) = LOG.get().map(|it| it.as_ref()) {
++            _ = log.write_all(&*(&raw const SIZES).cast::<[u8; 4096 * WORD]>());
++        }
++    }
++    if n != 0 && n == STOP.load(Relaxed) {
++        PAUSED.store(true, Relaxed);
++        eprintln!("{n}: {}\n{}", size as isize, std::backtrace::Backtrace::force_capture());
++        PAUSED.store(false, Relaxed);
++        std::process::abort();
++    }
++}
++
++/// Sees that what is given back was taken, with the same size.
++#[cfg(image_trace)]
++fn check(at: usize, was: u8, now: u8) {
++    static LISTS: AtomicUsize = AtomicUsize::new(0);
++    let mut lists = LISTS.load(Relaxed);
++    if lists == 0 {
++        lists = program::block(LEN.load(Relaxed) / STEP).unwrap();
++        LISTS.store(lists, Relaxed);
++    }
++    // SAFETY: there is a byte for each place in the block.
++    let old = unsafe { (*((lists + at / STEP) as *const std::sync::atomic::AtomicU8)).swap(now, Relaxed) };
++    if old != was && !PAUSED.swap(true, Relaxed) {
++        eprintln!("at {at:#x}: {old} and not {was}, now {now}\n{}", std::backtrace::Backtrace::force_capture());
++        PAUSED.store(false, Relaxed);
++    }
++}
++
++/// An address as a number that is the same after the image was loaded elsewhere.
++#[inline]
++pub fn place(addr: usize) -> usize {
++    if LEN.load(Relaxed) != 0 {
++        let at = addr.wrapping_sub(BASE.load(Relaxed));
++        if at < LEN.load(Relaxed) {
++            return at;
++        }
++        if let Some(at) = program::place(addr) {
++            return at | 1 << (usize::BITS - 1);
++        }
++    }
++    addr
++}
++
++static GIVEN: std::sync::OnceLock<[usize; program::PARTS]> = std::sync::OnceLock::new();
++
++/// Takes everything from one block of `size` bytes from now on. Call it before anything else
++/// has been set up.
++pub fn begin(size: usize) -> io::Result<()> {
++    let mut parts = [0; program::PARTS];
++    if !parts.is_empty() {
++        let given = std::env::var("RA_IMAGE_PARTS").unwrap_or_default();
++        let mut given = given.split(' ').map(|it| usize::from_str_radix(it, 16));
++        for part in &mut parts {
++            let Some(Ok(it)) = given.next() else {
++                return Err(io::Error::other("RA_IMAGE_PARTS is missing"));
++            };
++            *part = it;
++        }
++    }
++    _ = GIVEN.set(parts);
++    program::find(parts);
++    // The other run can be elsewhere with this.
++    let pad = std::env::var("RA_IMAGE_PAD").ok().and_then(|it| usize::from_str_radix(&it, 16).ok());
++    let pad = pad.unwrap_or(0);
++    let base = program::block(size + pad).ok_or(io::ErrorKind::OutOfMemory)? + pad;
++    let places: Vec<usize> =
++        std::iter::once(base).chain(program::regions().iter().map(|it| it.0)).collect();
++    if let Ok(other) = std::env::var("RA_IMAGE_OTHER") {
++        // Where the other run was. The two have to differ in each byte that differs at all from
++        // run to run: a small number that was written over a part of an old address would look
++        // like an address otherwise.
++        let other = other.split(' ').map(|it| usize::from_str_radix(it, 16).unwrap_or(0));
++        if !places.iter().zip(other).all(|(&a, b)| {
++            (1..4).all(|i| !matches!((a.wrapping_sub(b) >> (8 * i)) as u8, 0 | 0xff))
++        }) {
++            return Err(io::Error::other("too much like the other run"));
++        }
++    }
++    eprintln!("places: {}", places.iter().map(|it| format!("{it:x}")).collect::<Vec<_>>().join(" "));
++    program::remember();
++    locked(|block| block.top = STEP);
++    BASE.store(base, Relaxed);
++    LEN.store(size, Relaxed);
++    Ok(())
++}
++
++fn words(to: &mut impl Write, words: &[usize]) -> io::Result<()> {
++    words.iter().try_for_each(|it| to.write_all(&it.to_ne_bytes()))
++}
++
++/// Writes the block, and the program's variables before and after, for `mkimage`.
++pub fn finish(path: &str, roots: &[usize]) -> io::Result<()> {
++    let base = BASE.load(Relaxed);
++    let mut file = File::create(path)?;
++    // From here on nothing is taken from the block until all is written.
++    let (top, free) = locked(|block| (block.top, block.free));
++    for (list, &first) in free.iter().enumerate() {
++        let size = if list <= SMALL {
++            list * STEP
++        } else {
++            let (log, part) = ((list - SMALL - 1) / 4 + 6, (list - SMALL - 1) % 4);
++            ((1 << log) + (part + 1) * (1 << (log - 2))) * STEP
++        };
++        let mut at = first;
++        while at != 0 {
++            // SAFETY: free blocks are not in use, and have the size of their list.
++            unsafe {
++                ptr::write_bytes((base + at + WORD) as *mut u8, 0, size - WORD);
++                at = *((base + at) as *const usize);
++            }
++        }
++    }
++    file.write_all(&MAGIC.to_ne_bytes())?;
++    file.write_all(&(WORD as u32).to_ne_bytes())?;
++    words(&mut file, &[program::PARTS])?;
++    words(&mut file, GIVEN.get().unwrap())?;
++    words(&mut file, &[program::stamp()])?;
++    let regions = program::regions();
++    words(&mut file, &[base, top, roots.len(), regions.len(), CLASSES])?;
++    words(&mut file, roots)?;
++    for region in regions {
++        words(&mut file, &[region.0, region.1])?;
++    }
++    words(&mut file, &free)?;
++    // SAFETY: the block is `top` bytes long, and the variables do not move.
++    unsafe {
++        file.write_all(std::slice::from_raw_parts(base as *const u8, top))?;
++        let (before, now, len) = program::variables();
++        words(&mut file, &[now, len])?;
++        file.write_all(std::slice::from_raw_parts(before as *const u8, len))?;
++        file.write_all(std::slice::from_raw_parts(now as *const u8, len))?;
++    }
++    file.flush()
++}
++
++fn word(from: &mut impl Read) -> io::Result<usize> {
++    let mut bytes = [0; WORD];
++    from.read_exact(&mut bytes)?;
++    Ok(usize::from_ne_bytes(bytes))
++}
++
++/// Loads an image, and gives the addresses of its roots. Call it before anything else has been
++/// set up, as it sets the program's variables too.
++///
++/// # Safety
++///
++/// The image has to be made from a file that this very program wrote.
++pub unsafe fn open(path: &str) -> io::Result<Vec<usize>> {
++    let mut file = File::open(path)?;
++    let mut head = [0; 8];
++    file.read_exact(&mut head)?;
++    if head[..4] != MAGIC.to_ne_bytes() || head[4..] != (WORD as u32).to_ne_bytes() {
++        return Err(io::ErrorKind::InvalidData.into());
++    }
++    if word(&mut file)? != program::PARTS {
++        return Err(io::ErrorKind::InvalidData.into());
++    }
++    let mut parts = [0; program::PARTS];
++    for part in &mut parts {
++        *part = word(&mut file)?;
++    }
++    program::find(parts);
++    if word(&mut file)? != program::stamp() {
++        return Err(io::Error::new(io::ErrorKind::InvalidData, "made by another rust-analyzer"));
++    }
++    let top = word(&mut file)?;
++    let regions = program::regions();
++    if word(&mut file)? != regions.len() {
++        return Err(io::ErrorKind::InvalidData.into());
++    }
++    for region in regions {
++        if word(&mut file)? != region.1 {
++            return Err(io::ErrorKind::InvalidData.into());
++        }
++    }
++    let roots = (0..word(&mut file)?).map(|_| word(&mut file)).collect::<io::Result<Vec<_>>>()?;
++    let mut free = [0; CLASSES];
++    for list in &mut free {
++        *list = word(&mut file)?;
++    }
++    let base = program::block(top).ok_or(io::ErrorKind::OutOfMemory)?;
++    // SAFETY: the block is `top` bytes long.
++    file.read_exact(unsafe { std::slice::from_raw_parts_mut(base as *mut u8, top) })?;
++    // The words that are addresses: a bit for each, for the block itself and for each region.
++    let mut bits = vec![0; top.div_ceil(8 * WORD)];
++    for kind in 0..=regions.len() {
++        file.read_exact(&mut bits)?;
++        let by = if kind == 0 { base } else { regions[kind - 1].0 };
++        for (at, &byte) in bits.iter().enumerate() {
++            let mut byte = byte;
++            while byte != 0 {
++                let bit = byte.trailing_zeros() as usize;
++                byte &= byte - 1;
++                // SAFETY: the bits are for words of the block.
++                unsafe {
++                    let word = (base as *mut usize).add(8 * at + bit);
++                    *word = (*word).wrapping_add(by);
++                }
++            }
++        }
++    }
++    // The program's variables: where, what it is relative to, and the word.
++    let (_, variables, len) = program::variables();
++    for _ in 0..word(&mut file)? {
++        let (at, kind, value) = (word(&mut file)?, word(&mut file)?, word(&mut file)?);
++        let by = match kind {
++            0 => 0,
++            1 => base,
++            _ => regions[kind - 2].0,
++        };
++        assert!(at < len && at % WORD == 0);
++        // SAFETY: it is a variable that had this value when the image was made.
++        unsafe { *((variables + at) as *mut usize) = value.wrapping_add(by) };
++    }
++    locked(|block| *block = Block { top, free });
++    BASE.store(base, Relaxed);
++    LEN.store(top, Relaxed);
++    Ok(roots.into_iter().map(|at| base + at).collect())
++}
+diff --git a/crates/image/src/program.rs b/crates/image/src/program.rs
+new file mode 100644
+index 0000000..2214d91
+--- /dev/null
++++ b/crates/image/src/program.rs
+@@ -0,0 +1,142 @@
++//! Where the program itself is in memory.
++
++use std::sync::atomic::{AtomicUsize, Ordering::*};
++
++static REGIONS: [[AtomicUsize; 2]; COUNT] = [const { [const { AtomicUsize::new(0) }; 2] }; COUNT];
++static VARIABLES: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
++
++pub(crate) fn regions() -> [(usize, usize); COUNT] {
++    std::array::from_fn(|i| (REGIONS[i][0].load(Relaxed), REGIONS[i][1].load(Relaxed)))
++}
++
++/// The copy of the variables from the start, the variables, and their size.
++pub(crate) fn variables() -> (usize, usize, usize) {
++    (VARIABLES[0].load(Relaxed), VARIABLES[1].load(Relaxed), VARIABLES[2].load(Relaxed))
++}
++
++#[inline]
++pub(crate) fn place(addr: usize) -> Option<usize> {
++    let mut before = 0;
++    for region in &REGIONS {
++        let at = addr.wrapping_sub(region[0].load(Relaxed));
++        if at < region[1].load(Relaxed) {
++            return Some(before + at);
++        }
++        before += region[1].load(Relaxed);
++    }
++    None
++}
++
++/// Copies the variables, to see later which were set.
++pub(crate) fn remember() {
++    let (_, now, len) = variables();
++    let copy = block(len).expect("memory for a copy of the variables");
++    // SAFETY: both are `len` bytes long.
++    unsafe { std::ptr::copy_nonoverlapping(now as *const u8, copy as *mut u8, len) };
++    VARIABLES[0].store(copy, Relaxed);
++}
++
++/// A sum of the program's constant part: an image is only for the program that made it.
++pub(crate) fn stamp() -> usize {
++    let (start, len) = constant();
++    // SAFETY: this part of the program is always in memory.
++    let words = unsafe { std::slice::from_raw_parts(start as *const usize, len / size_of::<usize>()) };
++    words.iter().fold(len, |sum, &it| sum.rotate_left(5).wrapping_add(it))
++}
++
++#[cfg(target_vendor = "apple")]
++mod os {
++    use super::*;
++
++    pub(super) const COUNT: usize = 1;
++    /// What the program cannot find out itself: nothing.
++    pub(crate) const PARTS: usize = 0;
++
++    unsafe extern "C" {
++        static _mh_execute_header: u8;
++        fn getsegmentdata(header: *const u8, name: *const u8, size: *mut usize) -> *mut u8;
++        fn mmap(at: usize, len: usize, prot: i32, flags: i32, fd: i32, off: i64) -> usize;
++    }
++
++    pub(crate) fn find(_: [usize; PARTS]) {
++        // SAFETY: the names end with a zero, and the header is this program's.
++        unsafe {
++            let header = &raw const _mh_execute_header;
++            let mut len = 0;
++            let end = getsegmentdata(header, c"__LINKEDIT".as_ptr().cast(), &mut len);
++            REGIONS[0][0].store(header.addr(), Relaxed);
++            REGIONS[0][1].store(end.addr() - header.addr(), Relaxed);
++            let data = getsegmentdata(header, c"__DATA".as_ptr().cast(), &mut len);
++            VARIABLES[1].store(data.addr(), Relaxed);
++            VARIABLES[2].store(len, Relaxed);
++        }
++    }
++
++    pub(super) fn constant() -> (usize, usize) {
++        let mut len = 0;
++        // SAFETY: as in `find`.
++        let at = unsafe { getsegmentdata(&raw const _mh_execute_header, c"__TEXT".as_ptr().cast(), &mut len) };
++        (at.addr(), len)
++    }
++
++    pub(crate) fn block(size: usize) -> Option<usize> {
++        // SAFETY: new memory, wherever there is room.
++        let at = unsafe { mmap(0, size, 3, 0x1002, -1, 0) };
++        (at != usize::MAX).then_some(at)
++    }
++}
++
++/// Mac OS 9: the code that is always in memory, with the constants, and the data. Functions are
++/// known by their descriptors, which are data, so the segments of the code do not matter.
++#[cfg(target_os = "macosclassic")]
++mod os {
++    use super::*;
++    use std::alloc::{GlobalAlloc, Layout, System};
++
++    pub(super) const COUNT: usize = 2;
++    /// From the linker's map: where `__image_constant` is in the code section, the size of that
++    /// section, and the size of the data section.
++    pub(crate) const PARTS: usize = 3;
++
++    #[repr(C)]
++    struct Segments {
++        magic: usize,
++        count: usize,
++        table: usize,
++        data: usize,
++    }
++
++    unsafe extern "C" {
++        /// Of the C library; the linker writes the address of the data section there.
++        static __mac_segment_config: Segments;
++    }
++
++    #[used]
++    #[unsafe(no_mangle)]
++    static __image_constant: [u32; 4] = [0x494d_4147, 0x4520_4845, 0x5245_0000, 1];
++
++    pub(crate) fn find(parts: [usize; PARTS]) {
++        REGIONS[0][0].store((&raw const __image_constant).addr() - parts[0], Relaxed);
++        REGIONS[0][1].store(parts[1], Relaxed);
++        // SAFETY: the linker has written it.
++        let data = unsafe { (&raw const __mac_segment_config.data).read_volatile() };
++        REGIONS[1][0].store(data, Relaxed);
++        REGIONS[1][1].store(parts[2], Relaxed);
++        VARIABLES[1].store(data, Relaxed);
++        VARIABLES[2].store(parts[2], Relaxed);
++    }
++
++    pub(super) fn constant() -> (usize, usize) {
++        (REGIONS[0][0].load(Relaxed), REGIONS[0][1].load(Relaxed))
++    }
++
++    pub(crate) fn block(size: usize) -> Option<usize> {
++        let layout = Layout::from_size_align(size, 4096).ok()?;
++        // SAFETY: the size is not 0.
++        let at = unsafe { System.alloc_zeroed(layout) };
++        (!at.is_null()).then(|| at.addr())
++    }
++}
++
++use os::{COUNT, constant};
++pub(crate) use os::{PARTS, block, find};
+diff --git a/crates/intern/Cargo.toml b/crates/intern/Cargo.toml
+index adf49ca..0dcfdbf 100644
+--- a/crates/intern/Cargo.toml
++++ b/crates/intern/Cargo.toml
+@@ -22,6 +22,7 @@ rustc-hash.workspace = true
+ triomphe.workspace = true
+ rayon.workspace = true
+ arrayvec.workspace = true
++image = { path = "../image" }
+ 
+ [lints]
+ workspace = true
+diff --git a/crates/intern/src/intern.rs b/crates/intern/src/intern.rs
+index a96dfcf..ffe1dd2 100644
+--- a/crates/intern/src/intern.rs
++++ b/crates/intern/src/intern.rs
+@@ -174,7 +174,7 @@ impl<T: Internable> Eq for Interned<T> {}
+ impl<T: Internable> Hash for Interned<T> {
+     #[inline]
+     fn hash<H: Hasher>(&self, state: &mut H) {
+-        state.write_usize(self.arc.as_ptr().addr())
++        state.write_usize(image::place(self.arc.as_ptr().addr()))
+     }
+ }
+ 
+@@ -284,7 +284,7 @@ impl<T: Hash> Hash for InternedRef<'_, T> {
+     #[inline]
+     fn hash<H: Hasher>(&self, state: &mut H) {
+         let ptr = ptr::from_ref::<T>(&*self.arc);
+-        state.write_usize(ptr.addr());
++        state.write_usize(image::place(ptr.addr()));
+     }
+ }
+ 
+diff --git a/crates/intern/src/intern_slice.rs b/crates/intern/src/intern_slice.rs
+index 8857771..92ab986 100644
+--- a/crates/intern/src/intern_slice.rs
++++ b/crates/intern/src/intern_slice.rs
+@@ -137,7 +137,7 @@ impl<T: SliceInternable> Eq for InternedSlice<T> {}
+ impl<T: SliceInternable> Hash for InternedSlice<T> {
+     #[inline]
+     fn hash<H: Hasher>(&self, state: &mut H) {
+-        state.write_usize(self.ptr().addr())
++        state.write_usize(image::place(self.ptr().addr()))
+     }
+ }
+ 
+@@ -243,7 +243,7 @@ impl<T> Copy for InternedSliceRef<'_, T> {}
+ impl<T: SliceInternable> Hash for InternedSliceRef<'_, T> {
+     #[inline]
+     fn hash<H: Hasher>(&self, state: &mut H) {
+-        state.write_usize(self.ptr.as_ptr().addr());
++        state.write_usize(image::place(self.ptr.as_ptr().addr()));
+     }
+ }
+ 
+diff --git a/crates/intern/src/lib.rs b/crates/intern/src/lib.rs
+index 0c0b124..f088534 100644
+--- a/crates/intern/src/lib.rs
++++ b/crates/intern/src/lib.rs
+@@ -13,3 +13,6 @@ pub use self::intern_slice::{
+     InternSliceStorage, InternedSlice, InternedSliceRef, SliceInternable, impl_slice_internable,
+ };
+ pub use self::symbol::{Symbol, symbols as sym};
++
++/// An address as a number that is the same in every run (see the crate `image`).
++pub use image::place;
+diff --git a/crates/intern/src/symbol.rs b/crates/intern/src/symbol.rs
+index 91fc11f..00fca3e 100644
+--- a/crates/intern/src/symbol.rs
++++ b/crates/intern/src/symbol.rs
+@@ -33,11 +33,18 @@ const _: () = assert!(align_of::<Arc<Box<str>>>() == align_of::<TaggedArcPtr>())
+ /// `Arc<Box<str>>` but its size is that of a thin pointer. The active variant is encoded as a tag
+ /// in the LSB of the alignment niche.
+ // Note, Ideally this would encode a `ThinArc<str>` and `ThinRef<str>`/`ThinConstPtr<str>` instead of the double indirection.
+-#[derive(PartialEq, Eq, Hash, Copy, Clone, Debug)]
++#[derive(PartialEq, Eq, Copy, Clone, Debug)]
+ struct TaggedArcPtr {
+     packed: NonNull<*const str>,
+ }
+ 
++impl std::hash::Hash for TaggedArcPtr {
++    #[inline]
++    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
++        state.write_usize(image::place(self.packed.as_ptr().addr()));
++    }
++}
++
+ unsafe impl Send for TaggedArcPtr {}
+ unsafe impl Sync for TaggedArcPtr {}
+ 
+diff --git a/crates/project-model/src/workspace.rs b/crates/project-model/src/workspace.rs
+index 56c1b8f..8b87b08 100644
+--- a/crates/project-model/src/workspace.rs
++++ b/crates/project-model/src/workspace.rs
+@@ -488,6 +488,31 @@ impl ProjectWorkspace {
+         tracing::info!(workspace = %project_json.manifest_or_root(), src_root = ?sysroot.rust_lib_src_root(), root = ?sysroot.root(), "Using sysroot");
+         progress("querying project metadata".to_owned());
+         let sysroot_project = project_json.sysroot_project.take();
++        if base_db::frozen_libraries() {
++            // The project says all there is to know: the compiler is not asked, and there are no threads.
++            if let Some(json) = sysroot_project
++                && let Some(loaded) = sysroot.load_workspace(
++                    &RustSourceWorkspaceConfig::Json(*json),
++                    config.no_deps,
++                    progress,
++                )
++            {
++                sysroot.set_workspace(loaded);
++            }
++            return ProjectWorkspace {
++                kind: ProjectWorkspaceKind::Json(project_json),
++                sysroot,
++                rustc_cfg: Vec::new(),
++                toolchain: None,
++                target: Ok(base_db::target::TargetData {
++                    arch: base_db::target::Arch::Other,
++                    data_layout: "E-m:a-p:32:32-Fi32-i64:64-n32-f64:32:64".into(),
++                }),
++                cfg_overrides: config.cfg_overrides.clone(),
++                extra_includes: config.extra_includes.clone(),
++                set_test: config.set_test,
++            };
++        }
+         let query_config = QueryConfig::Rustc(&sysroot, project_json.path().as_ref());
+         let targets = target_tuple::get(query_config, config.target.as_deref(), &config.extra_env)
+             .unwrap_or_default();
+diff --git a/crates/rust-analyzer/Cargo.toml b/crates/rust-analyzer/Cargo.toml
+index 03b364f..166b560 100644
+--- a/crates/rust-analyzer/Cargo.toml
++++ b/crates/rust-analyzer/Cargo.toml
+@@ -49,9 +49,9 @@ tracing-tree.workspace = true
+ triomphe.workspace = true
+ toml.workspace = true
+ walkdir = "2.5.0"
++image = { path = "../image" }
+ semver.workspace = true
+ cargo_metadata.workspace = true
+-process-wrap.workspace = true
+ dhat = { version = "0.3.3", optional = true }
+ 
+ cfg.workspace = true
+@@ -114,3 +114,6 @@ dhat = ["dep:dhat"]
+ 
+ [lints]
+ workspace = true
++
++[target.'cfg(not(target_os = "macosclassic"))'.dependencies]
++process-wrap.workspace = true
+diff --git a/crates/rust-analyzer/src/bin/main.rs b/crates/rust-analyzer/src/bin/main.rs
+index c3678e0..bf5dc76 100644
+--- a/crates/rust-analyzer/src/bin/main.rs
++++ b/crates/rust-analyzer/src/bin/main.rs
+@@ -25,7 +25,14 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+ #[global_allocator]
+ static ALLOC: jemallocator::Jemalloc = jemallocator::Jemalloc;
+ 
++#[cfg(not(any(feature = "mimalloc", feature = "jemalloc", feature = "dhat")))]
++#[global_allocator]
++static ALLOC: image::Alloc = image::Alloc;
++
+ fn main() -> anyhow::Result<ExitCode> {
++    if let Some(done) = rust_analyzer::prepared::start() {
++        return done;
++    }
+     if std::env::var("RA_RUSTC_WRAPPER").is_ok() {
+         rustc_wrapper::main().map_err(Into::into)
+     } else {
+@@ -186,7 +193,7 @@ fn run_server(startup_notice: Option<String>) -> anyhow::Result<()> {
+ 
+     rayon::ThreadPoolBuilder::new()
+         .thread_name(|ix| format!("RayonWorker{}", ix))
+-        .stack_size(stdx::thread::DEFAULT_STACK_SIZE)
++        .stack_size(if cfg!(target_os = "macosclassic") { 1 << 20 } else { stdx::thread::DEFAULT_STACK_SIZE })
+         .build_global()
+         .unwrap();
+ 
+diff --git a/crates/rust-analyzer/src/cli/prime_caches.rs b/crates/rust-analyzer/src/cli/prime_caches.rs
+index 782b0bd..aa995f6 100644
+--- a/crates/rust-analyzer/src/cli/prime_caches.rs
++++ b/crates/rust-analyzer/src/cli/prime_caches.rs
+@@ -14,6 +14,10 @@ use crate::cli::flags;
+ 
+ impl flags::PrimeCaches {
+     pub fn run(self) -> anyhow::Result<()> {
++        std::thread::Builder::new().stack_size(1 << 29).spawn(|| self.run_())?.join().unwrap()
++    }
++
++    fn run_(self) -> anyhow::Result<()> {
+         let root =
+             vfs::AbsPathBuf::assert_utf8(std::env::current_dir()?.join(&self.path)).normalize();
+         let config = crate::config::Config::new(
+@@ -24,7 +28,14 @@ impl flags::PrimeCaches {
+         );
+         let mut stop_watch = StopWatch::start();
+ 
+-        let cargo_config = config.cargo(None);
++        let mut cargo_config = config.cargo(None);
++        if let Ok(t) = std::env::var("RA_TARGET") {
++            cargo_config.target = Some(t);
++        }
++        if let Ok(t) = std::env::var("RA_SYSROOT") {
++            cargo_config.sysroot = Some(project_model::RustLibSource::Path(AbsPathBuf::assert_utf8(t.into())));
++            cargo_config.sysroot_src = Some(AbsPathBuf::assert_utf8(std::env::var("RUST_SRC_PATH")?.into()));
++        }
+         let with_proc_macro_server = if let Some(p) = &self.proc_macro_srv {
+             let path = vfs::AbsPathBuf::assert_utf8(std::env::current_dir()?.join(p));
+             ProcMacroServerChoice::Explicit(path)
+@@ -54,6 +65,11 @@ impl flags::PrimeCaches {
+             elapsed.memory.allocated.megabytes() as u64
+         );
+ 
++        if let Some(to) = std::env::var_os("RA_EXPORT") {
++            let text = hir::attach_db(&db, || hir::export::export(&db));
++            std::fs::write(to, text)?;
++            return Ok(());
++        }
+         let threads = self.num_threads.unwrap_or_else(num_cpus::get_physical);
+         let all = ide_db::base_db::all_crates(&db);
+         ide_db::prime_caches::parallel_prime_caches(&db, &all, threads, &|_| ());
+diff --git a/crates/rust-analyzer/src/command.rs b/crates/rust-analyzer/src/command.rs
+index a79e78f..d97d9be 100644
+--- a/crates/rust-analyzer/src/command.rs
++++ b/crates/rust-analyzer/src/command.rs
+@@ -13,7 +13,10 @@ use std::{
+ use anyhow::Context;
+ use crossbeam_channel::Sender;
+ use paths::Utf8PathBuf;
++#[cfg(not(target_os = "macosclassic"))]
+ use process_wrap::std::{ChildWrapper, CommandWrap};
++#[cfg(target_os = "macosclassic")]
++use mac_child::{ChildWrapper, CommandWrap};
+ use stdx::process::streaming_output;
+ 
+ /// This trait abstracts parsing one line of JSON output into a Rust
+@@ -167,7 +170,7 @@ impl<T: Sized + Send + 'static> CommandHandle<T> {
+         let current_dir = command.get_current_dir().map(|arg| arg.to_path_buf());
+ 
+         let mut child = CommandWrap::from(command);
+-        #[cfg(unix)]
++        #[cfg(all(unix, not(target_os = "macosclassic")))]
+         child.wrap(process_wrap::std::ProcessSession);
+         #[cfg(windows)]
+         child.wrap(process_wrap::std::JobObject);
+@@ -181,7 +184,7 @@ impl<T: Sized + Send + 'static> CommandHandle<T> {
+ 
+         let actor = CommandActor::<T>::new(parser, sender, stdout, stderr);
+         let thread =
+-            stdx::thread::Builder::new(stdx::thread::ThreadIntent::Worker, "CommandHandle")
++            stdx::thread::Builder::new(stdx::thread::ThreadIntent::Worker, "CommandHandle").stack_size(stdx::thread::SMALL_STACK_SIZE)
+                 .spawn(move || actor.run(out_file))
+                 .expect("failed to spawn thread");
+         Ok(CommandHandle { program, arguments, current_dir, child, thread, _phantom: PhantomData })
+@@ -222,3 +225,46 @@ impl<T: Sized + Send + 'static> CommandHandle<T> {
+         }
+     }
+ }
++
++/// Mac OS 9 has no process groups: a program is stopped by itself.
++#[cfg(target_os = "macosclassic")]
++mod mac_child {
++    use std::{io, process::{Child, ChildStderr, ChildStdout, Command, ExitStatus}};
++
++    #[derive(Debug)]
++    pub(super) struct CommandWrap(Command);
++    impl From<Command> for CommandWrap {
++        fn from(command: Command) -> Self {
++            CommandWrap(command)
++        }
++    }
++    impl CommandWrap {
++        pub(super) fn spawn(&mut self) -> io::Result<Box<dyn ChildWrapper>> {
++            Ok(Box::new(self.0.spawn()?))
++        }
++    }
++    pub(super) trait ChildWrapper: Send + Sync + std::fmt::Debug {
++        fn stdout(&mut self) -> &mut Option<ChildStdout>;
++        fn stderr(&mut self) -> &mut Option<ChildStderr>;
++        fn kill(&mut self) -> io::Result<()>;
++        fn wait(&mut self) -> io::Result<ExitStatus>;
++        fn try_wait(&mut self) -> io::Result<Option<ExitStatus>>;
++    }
++    impl ChildWrapper for Child {
++        fn stdout(&mut self) -> &mut Option<ChildStdout> {
++            &mut self.stdout
++        }
++        fn stderr(&mut self) -> &mut Option<ChildStderr> {
++            &mut self.stderr
++        }
++        fn kill(&mut self) -> io::Result<()> {
++            Child::kill(self)
++        }
++        fn wait(&mut self) -> io::Result<ExitStatus> {
++            Child::wait(self)
++        }
++        fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
++            Child::try_wait(self)
++        }
++    }
++}
+diff --git a/crates/rust-analyzer/src/flycheck.rs b/crates/rust-analyzer/src/flycheck.rs
+index 7f1f4ef..9990ffe 100644
+--- a/crates/rust-analyzer/src/flycheck.rs
++++ b/crates/rust-analyzer/src/flycheck.rs
+@@ -244,7 +244,7 @@ impl FlycheckHandle {
+         );
+         let (sender, receiver) = unbounded::<StateChange>();
+         let thread =
+-            stdx::thread::Builder::new(stdx::thread::ThreadIntent::Worker, format!("Flycheck{id}"))
++            stdx::thread::Builder::new(stdx::thread::ThreadIntent::Worker, format!("Flycheck{id}")).stack_size(stdx::thread::SMALL_STACK_SIZE)
+                 .spawn(move || actor.run(receiver))
+                 .expect("failed to spawn thread");
+         FlycheckHandle { id, generation, sender, _thread: thread }
+diff --git a/crates/rust-analyzer/src/global_state.rs b/crates/rust-analyzer/src/global_state.rs
+index fa51a3d..e0989cb 100644
+--- a/crates/rust-analyzer/src/global_state.rs
++++ b/crates/rust-analyzer/src/global_state.rs
+@@ -243,17 +243,19 @@ impl GlobalState {
+         };
+         let fmt_pool = {
+             let (sender, receiver) = unbounded();
+-            let handle = TaskPool::new_with_threads(sender, 1);
++            let handle = TaskPool::new_small(sender);
+             Handle { handle, receiver }
+         };
+-        let cancellation_pool = thread::Pool::new(1);
++        let cancellation_pool = thread::Pool::with_stack(1, thread::SMALL_STACK_SIZE);
+ 
+         let deferred_task_queue = {
+             let (sender, receiver) = unbounded();
+             DeferredTaskQueue { sender, receiver }
+         };
+ 
+-        let mut analysis_host = AnalysisHost::new(config.lru_parse_query_capacity());
++        let (mut analysis_host, files) = crate::prepared::take().unwrap_or_else(|| {
++            (AnalysisHost::new(config.lru_parse_query_capacity()), Default::default())
++        });
+         if let Some(capacities) = config.lru_query_capacities_config() {
+             analysis_host.update_lru_capacities(capacities);
+         }
+@@ -308,7 +310,7 @@ impl GlobalState {
+ 
+             fetch_ws_receiver: None,
+ 
+-            vfs: Arc::new(RwLock::new((vfs::Vfs::default(), Default::default()))),
++            vfs: Arc::new(RwLock::new(files)),
+             vfs_config_version: 0,
+             vfs_progress_config_version: 0,
+             vfs_span: None,
+diff --git a/crates/rust-analyzer/src/handlers/request.rs b/crates/rust-analyzer/src/handlers/request.rs
+index 7c480d2..7f6ccb3 100644
+--- a/crates/rust-analyzer/src/handlers/request.rs
++++ b/crates/rust-analyzer/src/handlers/request.rs
+@@ -1180,6 +1180,24 @@ pub(crate) fn handle_completion(
+         None => return Ok(None),
+         Some(items) => items,
+     };
++    // A short list is one of names that the word can become: first those that begin with it.
++    let mut is_incomplete = true;
++    let mut items = items;
++    if let Some(limit) = completion_config.limit {
++        let text = snap.analysis.file_text(position.file_id)?;
++        let before = &text[..usize::from(position.offset)];
++        let word = before.rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or("");
++        items.retain(|item| {
++            let mut letters = item.lookup().bytes();
++            word.bytes().all(|wanted| letters.any(|letter| letter.eq_ignore_ascii_case(&wanted)))
++        });
++        items.sort_by_cached_key(|item| {
++            let starts = item.lookup().get(..word.len()).is_some_and(|it| it.eq_ignore_ascii_case(word));
++            (!starts, std::cmp::Reverse(item.relevance.score()), item.lookup().to_owned())
++        });
++        is_incomplete = items.len() > limit;
++        items.truncate(limit);
++    }
+ 
+     let items = to_proto::completion_items(
+         &snap.config,
+@@ -1192,7 +1210,7 @@ pub(crate) fn handle_completion(
+     );
+ 
+     let completion_list = lsp_types::CompletionList {
+-        is_incomplete: true,
++        is_incomplete,
+         items,
+         item_defaults: None,
+         apply_kind: None,
+diff --git a/crates/rust-analyzer/src/lib.rs b/crates/rust-analyzer/src/lib.rs
+index 48db8e3..bd4408b 100644
+--- a/crates/rust-analyzer/src/lib.rs
++++ b/crates/rust-analyzer/src/lib.rs
+@@ -29,6 +29,7 @@ pub const MINIMUM_SUPPORTED_TOOLCHAIN_VERSION: semver::Version = semver::Version
+ };
+ 
+ pub mod cli;
++pub mod prepared;
+ 
+ mod command;
+ mod diagnostics;
+diff --git a/crates/rust-analyzer/src/main_loop.rs b/crates/rust-analyzer/src/main_loop.rs
+index f268c11..e567eb9 100644
+--- a/crates/rust-analyzer/src/main_loop.rs
++++ b/crates/rust-analyzer/src/main_loop.rs
+@@ -646,6 +646,30 @@ impl GlobalState {
+     }
+ 
+     fn prime_caches(&mut self, cause: String) {
++        if std::env::var_os("RA_STAGED").is_some() {
++            // experiment: load the libraries one at a time and clean up after each
++            let all: Vec<_> = ide_db::base_db::all_crates(self.analysis_host.raw_database()).to_vec();
++            let mut report = String::new();
++            for krate in all {
++                let name = krate.extra_data(self.analysis_host.raw_database()).display_name.as_ref().map(|n| n.to_string()).unwrap_or_default();
++                let mut line = name;
++                for step in 0..2 {
++                    let before = ide_db::prime_caches::in_use();
++                    ide_db::prime_caches::prime_one(self.analysis_host.raw_database(), krate, step);
++                    let high = ide_db::prime_caches::in_use();
++                    self.analysis_host.trigger_garbage_collection();
++                    let after = ide_db::prime_caches::in_use();
++                    line += &format!(" {} {}", (after as i64 - before as i64) / 1024, (high as i64 - before as i64) / 1024);
++                }
++                report += &line;
++                report.push('\n');
++            }
++            if let Ok(path) = std::env::var("RA_REPORT") {
++                _ = std::fs::write(path, report);
++            }
++            self.prime_caches_queue.op_completed(());
++            return;
++        }
+         let scope = self.compute_priming_scope();
+         tracing::debug!(%cause, scope_size = scope.len(), "will prime caches");
+         let num_worker_threads = self.config.prime_caches_num_threads();
+diff --git a/crates/rust-analyzer/src/prepared.rs b/crates/rust-analyzer/src/prepared.rs
+new file mode 100644
+index 0000000..1f751c4
+--- /dev/null
++++ b/crates/rust-analyzer/src/prepared.rs
+@@ -0,0 +1,168 @@
++//! Starts with the libraries analysed already, from an image of memory (`RA_IMAGE`), and makes
++//! such an image (`RA_MAKE_IMAGE`; the arguments are a `rust-project.json` and a file that uses the
++//! libraries, with `/*?*/` where names are asked for).
++
++use std::{path::PathBuf, process::ExitCode, sync::Mutex};
++
++use anyhow::Context;
++use hir::ChangeWithProcMacros;
++use ide::AnalysisHost;
++use ide_db::{FilePosition, base_db, base_db::FileChange};
++use load_cargo::ProjectFolders;
++use project_model::{ProjectManifest, ProjectWorkspace};
++use rustc_hash::FxHashMap;
++use vfs::{AbsPathBuf, FileId, Vfs, VfsPath, loader::Entry};
++
++use crate::config::Config;
++
++type Files = (Vfs, FxHashMap<FileId, vfs::LineEndings>);
++/// The folders of the libraries, as the loader gets them.
++type Folders = Vec<Vec<AbsPathBuf>>;
++type Prepared = (AnalysisHost, Files, Folders);
++
++static PREPARED: Mutex<Option<Prepared>> = Mutex::new(None);
++static FOLDERS: Mutex<Folders> = Mutex::new(Vec::new());
++
++/// The libraries from the image, once.
++pub(crate) fn take() -> Option<(AnalysisHost, Files)> {
++    let (host, files, folders) = PREPARED.lock().unwrap().take()?;
++    *FOLDERS.lock().unwrap() = folders;
++    Some((host, files))
++}
++
++/// Takes the folders out whose files came with the image: they need not be read. The places of
++/// the others stay the same.
++pub(crate) fn skip(load: &mut [Entry]) {
++    let folders = FOLDERS.lock().unwrap();
++    for entry in load {
++        if let Entry::Directories(dirs) = entry
++            && folders.contains(&dirs.include)
++        {
++            *entry = Entry::Files(Vec::new());
++        }
++    }
++}
++
++/// Loads the image, if there is one. Makes one if asked to: the program ends then.
++pub fn start() -> Option<anyhow::Result<ExitCode>> {
++    if let Some(to) = std::env::var_os("RA_MAKE_IMAGE") {
++        let size = std::env::var("RA_IMAGE_SIZE").ok().and_then(|it| it.parse::<usize>().ok());
++        if let Err(e) = image::begin(size.unwrap_or(400) << 20) {
++            return Some(Err(e.into()));
++        }
++        let make = std::thread::Builder::new().stack_size(8 << 20).spawn(move || make(to.into()));
++        let made = make.unwrap().join().unwrap();
++        return Some(made.map(|()| ExitCode::SUCCESS));
++    }
++    if std::env::var_os("RA_BLOCK").is_some() {
++        image::begin(1500 << 20).unwrap(); // to test the allocator alone
++    }
++    let path = std::env::var("RA_IMAGE").ok()?;
++    // SAFETY: the image was made by this program: the sizes of its parts are compared.
++    match unsafe { image::open(&path) } {
++        Ok(roots) => {
++            // SAFETY: `make` put it there, and nobody else takes it.
++            let prepared = unsafe { std::ptr::read(roots[0] as *const Prepared) };
++            *PREPARED.lock().unwrap() = Some(prepared);
++        }
++        Err(e) => eprintln!("rust-analyzer: {path}: {e}"),
++    }
++    None
++}
++
++fn make(to: PathBuf) -> anyhow::Result<()> {
++    // Nothing may happen in another order in the next run, so there is only this thread.
++    rayon::ThreadPoolBuilder::new().num_threads(1).use_current_thread().build_global()?;
++    let mut args = std::env::args().skip(1);
++    let here = AbsPathBuf::assert_utf8(std::env::current_dir()?);
++    let project = here.join(args.next().context("which rust-project.json?")?).normalize();
++    let example = here.join(args.next().context("which example?")?).normalize();
++
++    let mut config = Config::new(here.clone(), Default::default(), vec![here], None);
++    let mut change = crate::config::ConfigChange::default();
++    change.change_client_config(serde_json::json!({
++        "cargo": {"buildScripts": {"enable": false}, "target": std::env::var("RA_TARGET").ok()},
++        "procMacro": {"enable": false},
++        "completion": {"autoimport": {"enable": false}},
++    }));
++    (config, _, _) = config.apply_change(change);
++
++    let cargo = config.cargo(None);
++    let ws = ProjectWorkspace::load(ProjectManifest::from_manifest_file(project)?, &cargo, &|_| {})?;
++
++    let mut vfs = Vfs::default();
++    let read = |vfs: &mut Vfs, path: AbsPathBuf| {
++        let text = std::fs::read(&path).ok();
++        let path = VfsPath::from(path);
++        vfs.set_file_contents(path.clone(), text);
++        vfs.file_id(&path).map(|(id, _)| id)
++    };
++    let folders = ProjectFolders::new(std::slice::from_ref(&ws), &[], None);
++    let mut known = Vec::new();
++    for entry in folders.load {
++        match entry {
++            Entry::Files(files) => files.into_iter().for_each(|it| _ = read(&mut vfs, it)),
++            Entry::Directories(dirs) => {
++                if !dirs.include.iter().any(|it| example.starts_with(it)) {
++                    known.push(dirs.include.clone());
++                }
++                for root in &dirs.include {
++                    for file in walkdir::WalkDir::new(root).sort_by_file_name() {
++                        let file = AbsPathBuf::assert_utf8(file?.into_path());
++                        if dirs.contains_file(&file) {
++                            read(&mut vfs, file);
++                        }
++                    }
++                }
++            }
++        }
++    }
++    let (graph, proc_macros) =
++        ws.to_crate_graph(&mut |path| read(&mut vfs, path.to_path_buf()), &Default::default());
++    let mut change = ChangeWithProcMacros {
++        source_change: FileChange::default(),
++        proc_macros: Some(
++            proc_macros
++                .into_iter()
++                .map(|(id, _)| (id, Err(base_db::ProcMacroLoadingError::Disabled)))
++                .collect(),
++        ),
++    };
++    let mut endings = FxHashMap::default();
++    for (id, file) in vfs.take_changes() {
++        if let vfs::Change::Create(vfs::FileContents::Text { text, line_endings }, _) = file.change {
++            endings.insert(id, line_endings);
++            change.change_file(id, Some(text));
++        }
++    }
++    change.set_roots(folders.source_root_config.partition(&vfs));
++    change.set_crate_graph(graph);
++
++    let mut host = AnalysisHost::new(None);
++    host.apply_change(change);
++    eprintln!("read: {} files", endings.len());
++
++    for step in 0..2 {
++        for &krate in base_db::all_crates(host.raw_database()).iter() {
++            ide_db::prime_caches::prime_one(host.raw_database(), krate, step);
++        }
++        host.trigger_garbage_collection();
++    }
++    let file_id = vfs.file_id(&example.clone().into()).context("the example is not in the project")?.0;
++    let text = std::fs::read_to_string(&example)?;
++    for (at, mark) in text.match_indices("/*?*/") {
++        let position = FilePosition { file_id, offset: (at as u32).into() };
++        let analysis = host.analysis();
++        let names = analysis.completions(&config.completion(None, Default::default()), position, None);
++        let line = text[..at].lines().next_back().unwrap_or_default().trim();
++        eprintln!("{line}{mark}: {} names", names.ok().flatten().map_or(0, |it| it.len()));
++    }
++    host.trigger_garbage_collection();
++    base_db::forget_trees();
++
++    let prepared: Box<Prepared> = Box::new((host, (vfs, endings), known));
++    let root = Box::leak(prepared) as *mut Prepared as usize;
++    image::finish(to.to_str().context("the name of the image")?, &[root])?;
++    // Nothing is given back: it is in the image as it was.
++    std::process::exit(0);
++}
+diff --git a/crates/rust-analyzer/src/reload.rs b/crates/rust-analyzer/src/reload.rs
+index 91014f0..002fd47 100644
+--- a/crates/rust-analyzer/src/reload.rs
++++ b/crates/rust-analyzer/src/reload.rs
+@@ -653,11 +653,12 @@ impl GlobalState {
+         }
+ 
+         let files_config = self.config.files();
+-        let project_folders = ProjectFolders::new(
++        let mut project_folders = ProjectFolders::new(
+             &self.workspaces,
+             &files_config.exclude,
+             Config::user_config_dir_path().as_deref(),
+         );
++        crate::prepared::skip(&mut project_folders.load);
+ 
+         if (self.proc_macro_clients.len() < self.workspaces.len() || !same_workspaces)
+             && self.config.expand_proc_macros()
+diff --git a/crates/rust-analyzer/src/task_pool.rs b/crates/rust-analyzer/src/task_pool.rs
+index 2da52f7..2f5be4a 100644
+--- a/crates/rust-analyzer/src/task_pool.rs
++++ b/crates/rust-analyzer/src/task_pool.rs
+@@ -18,6 +18,11 @@ impl<T> TaskPool<T> {
+         TaskPool { sender, pool: Pool::new(threads) }
+     }
+ 
++    /// One thread, for formatting.
++    pub(crate) fn new_small(sender: Sender<T>) -> TaskPool<T> {
++        TaskPool { sender, pool: Pool::with_stack(1, 4 * stdx::thread::SMALL_STACK_SIZE) }
++    }
++
+     pub(crate) fn spawn<F>(&mut self, intent: ThreadIntent, task: F)
+     where
+         F: FnOnce() -> T + Send + UnwindSafe + 'static,
+diff --git a/crates/stdx/src/thread.rs b/crates/stdx/src/thread.rs
+index 0000fd1..78eb216 100644
+--- a/crates/stdx/src/thread.rs
++++ b/crates/stdx/src/thread.rs
+@@ -34,7 +34,10 @@ where
+     Builder::new(intent, name).spawn(f).expect("failed to spawn thread")
+ }
+ 
+-pub const DEFAULT_STACK_SIZE: usize = 16 * 1024 * 1024;
++pub const DEFAULT_STACK_SIZE: usize = if cfg!(target_os = "macosclassic") { 4 } else { 16 } * 1024 * 1024;
++
++/// For threads that only wait, copy or start something: on Mac OS 9 a stack is taken from the program's partition at once.
++pub const SMALL_STACK_SIZE: usize = if cfg!(target_os = "macosclassic") { 256 * 1024 } else { DEFAULT_STACK_SIZE };
+ 
+ pub struct Builder {
+     intent: ThreadIntent,
+diff --git a/crates/stdx/src/thread/pool.rs b/crates/stdx/src/thread/pool.rs
+index 932dec3..ca700db 100644
+--- a/crates/stdx/src/thread/pool.rs
++++ b/crates/stdx/src/thread/pool.rs
+@@ -46,6 +46,14 @@ impl Pool {
+     /// Panics if job panics
+     #[must_use]
+     pub fn new(threads: usize) -> Self {
++        Self::with_stack(threads, super::DEFAULT_STACK_SIZE)
++    }
++
++    /// # Panics
++    ///
++    /// Panics if job panics
++    #[must_use]
++    pub fn with_stack(threads: usize, stack: usize) -> Self {
+         const INITIAL_INTENT: ThreadIntent = ThreadIntent::Worker;
+ 
+         let (job_sender, job_receiver) = crossbeam_channel::unbounded();
+@@ -55,6 +63,7 @@ impl Pool {
+         for idx in 0..threads {
+             let handle = Builder::new(INITIAL_INTENT, format!("Worker{idx}",))
+                 .allow_leak(true)
++                .stack_size(stack)
+                 .spawn({
+                     let extant_tasks = Arc::clone(&extant_tasks);
+                     let job_receiver: Receiver<Job> = job_receiver.clone();
+diff --git a/crates/vfs-notify/src/lib.rs b/crates/vfs-notify/src/lib.rs
+index 2d5d4c1..cdc7191 100644
+--- a/crates/vfs-notify/src/lib.rs
++++ b/crates/vfs-notify/src/lib.rs
+@@ -38,7 +38,7 @@ impl loader::Handle for NotifyHandle {
+     fn spawn(sender: loader::Sender) -> NotifyHandle {
+         let actor = NotifyActor::new(sender);
+         let (sender, receiver) = unbounded::<Message>();
+-        let thread = stdx::thread::Builder::new(stdx::thread::ThreadIntent::Worker, "VfsLoader")
++        let thread = stdx::thread::Builder::new(stdx::thread::ThreadIntent::Worker, "VfsLoader").stack_size(2 * stdx::thread::SMALL_STACK_SIZE)
+             .spawn(move || actor.run(receiver))
+             .expect("failed to spawn thread");
+         NotifyHandle { sender, _thread: thread }
+diff --git a/lib/lsp-server/src/stdio.rs b/lib/lsp-server/src/stdio.rs
+index eccc89f..bf818bf 100644
+--- a/lib/lsp-server/src/stdio.rs
++++ b/lib/lsp-server/src/stdio.rs
+@@ -13,24 +13,25 @@ use crate::Message;
+ pub(crate) fn stdio_transport() -> (Sender<Message>, Receiver<Message>, IoThreads) {
+     let (drop_sender, drop_receiver) = bounded::<Message>(0);
+     let (writer_sender, writer_receiver) = bounded::<Message>(0);
+-    let writer = thread::Builder::new()
++    let writer = thread::Builder::new().stack_size(256 * 1024)
+         .name("LspServerWriter".to_owned())
+         .spawn(move || {
+             let stdout = stdout();
+             let mut stdout = stdout.lock();
+             writer_receiver.into_iter().try_for_each(|it| {
++                note("-->", &it);
+                 let result = it.write(&mut stdout);
+                 let _ = drop_sender.send(it);
+                 result
+             })
+         })
+         .unwrap();
+-    let dropper = thread::Builder::new()
++    let dropper = thread::Builder::new().stack_size(256 * 1024)
+         .name("LspMessageDropper".to_owned())
+         .spawn(move || drop_receiver.into_iter().for_each(drop))
+         .unwrap();
+     let (reader_sender, reader_receiver) = bounded::<Message>(0);
+-    let reader = thread::Builder::new()
++    let reader = thread::Builder::new().stack_size(256 * 1024)
+         .name("LspServerReader".to_owned())
+         .spawn(move || {
+             let stdin = stdin();
+@@ -39,6 +40,7 @@ pub(crate) fn stdio_transport() -> (Sender<Message>, Receiver<Message>, IoThread
+                 let is_exit = matches!(&msg, Message::Notification(n) if n.is_exit());
+ 
+                 debug!("sending message {msg:#?}");
++                note("<--", &msg);
+                 if let Err(e) = reader_sender.send(msg) {
+                     return Err(io::Error::other(e));
+                 }
+@@ -89,3 +91,16 @@ impl IoThreads {
+         }
+     }
+ }
++
++/// RA_TIMES: when each message went by, in milliseconds.
++fn note(way: &str, msg: &Message) {
++    static START: std::sync::OnceLock<Option<std::time::Instant>> = std::sync::OnceLock::new();
++    if let Some(start) = START.get_or_init(|| std::env::var_os("RA_TIMES").map(|_| std::time::Instant::now())) {
++        let what = match msg {
++            Message::Request(r) => format!("{} ({})", r.method, r.id),
++            Message::Response(r) => format!("answer ({})", r.id),
++            Message::Notification(n) => n.method.clone(),
++        };
++        eprintln!("{:7} {way} {what}", start.elapsed().as_millis());
++    }
++}

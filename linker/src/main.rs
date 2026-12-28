@@ -33,6 +33,8 @@
 //! --mac-size=KB        its memory partition in KiB, the SIZE resource's preferred size
 //!                      (default: the linker's, 1024 on 68k and 2048 on PowerPC)
 //! --mac-min-size=KB    the SIZE resource's minimum size (default: --mac-size)
+//! --mac-high-level-events=1  the program takes Apple events: the Finder sends it "open
+//!                      documents" and "quit"
 //! --mac-stack=BYTES    the main thread's stack (programs that use std; on PowerPC any
 //!                      program, through the cfrg). Default 64 KiB, less when the partition
 //!                      is small; at least 16384. A K or M suffix counts KiB or MiB.
@@ -713,6 +715,13 @@ const MEM_PLAN: &[(&str, &str, Unit)] = &[
     ("mem-flags", "MAC_MEM_FLAGS", Unit::List),
 ];
 
+/// Sets isHighLevelEventAware in the program's SIZE resource.
+fn take_high_level_events(resources: &mut [Resource]) {
+    if let Some(size) = resources.iter_mut().find(|r| &r.rtype == b"SIZE" && r.id == -1 && r.data.len() >= 2) {
+        size.data[1] |= 0x40;
+    }
+}
+
 /// A --mac-KEY=VALUE option (or --mac-stack-paint) as its key and value. Any other
 /// argument that starts with --mac- is an error: `-C link-arg=--mac-pool -C link-arg=300`
 /// would otherwise leave the program without its option, silently.
@@ -913,7 +922,7 @@ fn run() -> Res<i32> {
     }
     let mut unknown: Vec<&String> = opts
         .keys()
-        .filter(|k| !matches!(k.as_str(), "name" | "creator" | "type" | "size" | "min-size" | "stack" | "stack-paint"))
+        .filter(|k| !matches!(k.as_str(), "name" | "creator" | "type" | "size" | "min-size" | "high-level-events" | "stack" | "stack-paint"))
         .filter(|k| !is_mem_key(k))
         .collect();
     unknown.sort();
@@ -1164,6 +1173,9 @@ fn run() -> Res<i32> {
             None => resources.push(r),
         }
     }
+    if opts.get("high-level-events").is_some_and(|v| v != "0") {
+        take_high_level_events(&mut resources);
+    }
     file.rsrc = write_fork(&resources)?;
 
     let bin = folder.join(format!("{base}.bin"));
@@ -1322,6 +1334,9 @@ mod tests {
         assert_eq!(program_size(&[res(b"STR ", -1, b"", b"x")]), None);
         assert_eq!(program_size(&[size(0, 1 << 20, 1 << 19), size(-1, 3 << 20, 2 << 20)]).as_deref(), Some("3072,2048"));
         assert_eq!(program_size(&[size(0, 1 << 20, 1500 * 1024)]).as_deref(), Some("1024,1500"));
+        let mut sizes = [size(0, 1, 1), size(-1, 1, 1)];
+        take_high_level_events(&mut sizes);
+        assert_eq!((&sizes[0].data[..2], &sizes[1].data[..2]), (&[0x58, 0x80][..], &[0x58, 0xC0][..]));
     }
 
     #[test]

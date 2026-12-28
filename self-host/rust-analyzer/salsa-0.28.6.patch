@@ -1,0 +1,63 @@
+diff a/src/function/eviction/lru.rs b/src/function/eviction/lru.rs
+--- a/src/function/eviction/lru.rs
++++ b/src/function/eviction/lru.rs
+@@ -31,7 +31,11 @@
+ impl EvictionPolicy for Lru {
+     fn new(cap: usize) -> Self {
+         Self {
+-            capacity: NonZeroUsize::new(cap),
++            // experiment: RA_LRU_DIV makes every limit smaller
++            capacity: NonZeroUsize::new(cap).map(|c| {
++                let d = std::env::var("RA_LRU_DIV").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
++                NonZeroUsize::new((c.get() / d).max(2)).unwrap()
++            }),
+             set: Mutex::default(),
+         }
+     }
+diff a/src/zalsa_local.rs b/src/zalsa_local.rs
+--- a/src/zalsa_local.rs
++++ b/src/zalsa_local.rs
+@@ -442,16 +442,17 @@
+ /// Summarizes "all the inputs that a query used" and "all the outputs it has written to".
+ #[derive(Debug)]
+ // #[derive(Clone)] cloning this is expensive, so we don't derive
++#[repr(C)] // for the place of `origin_and_extra`
+ pub(crate) struct QueryRevisions {
+     /// The most revision in which some input changed.
+     pub(crate) changed_at: Revision,
+ 
+-    /// Minimum durability of the inputs to this query.
+-    pub(crate) durability: Durability,
+-
+     /// The query origin and optional data for tracked structs, cycles, and accumulators.
+     pub(crate) origin_and_extra: OriginAndExtra,
+ 
++    /// Minimum durability of the inputs to this query.
++    pub(crate) durability: Durability,
++
+     /// [`InputAccumulatedValues::Empty`] if any input read during the query's execution
+     /// has any direct or indirect accumulated values.
+     ///
+@@ -954,14 +955,19 @@
+ ///
+ /// These combinations are invariants of the type: all accesses to the payload, allocation header,
+ /// and edge slice rely on the tag accurately describing the initialized representation.
+-#[repr(Rust, packed)]
++// In this order, `payload` is at a place for addresses, although the record is packed: it is found
++// there when an image of memory is made (the crate `image` of rust-analyzer).
++#[repr(C, packed)]
+ pub(crate) struct OriginAndExtra {
+-    tag: OriginAndExtraTag,
+     payload: OriginAndExtraPayload,
+     metadata: u32,
++    tag: OriginAndExtraTag,
+ }
+ 
+-const _: [(); std::mem::size_of::<OriginAndExtra>()] = [(); 13];
++const _: () = assert!(
++    std::mem::offset_of!(QueryRevisions, origin_and_extra) % std::mem::align_of::<usize>() == 0
++);
++
+ 
+ /// SAFETY: [`OriginAndExtra`] uses its tag and metadata to maintain the active payload field and its
+ /// allocation layout. Assigned origins contain an `Id`, directly or after an extra header. Derived

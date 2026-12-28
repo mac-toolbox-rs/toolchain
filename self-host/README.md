@@ -20,6 +20,7 @@ cd socket2-0.6.4 && patch -p1 < .../self-host/cargo/socket2-0.6.4.patch
   `/Macintosh HD/std-test/commands.txt`. It has no SSH.
 - `just/`: just 1.46.0, with a test program (`src/bin_mac.rs`). Listing, evaluating and dry runs match the host; recipes
   have not been tried since programs can start other programs.
+- `rust-analyzer/`: rust-analyzer as a language server for an editor on the Mac; it has a README of its own.
 - `pefld.cpp`: `pef-ld` as a program on the Mac. It makes the application of the linker's MacBinary file. It links with
   lld's PEF library and the SDK's C library.
 

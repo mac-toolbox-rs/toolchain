@@ -1,0 +1,10 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -536,6 +536,7 @@
+                     not(target_family = "wasm"),
+                     any(
+                         target_os = "linux",
++                        target_os = "macosclassic",
+                         target_os = "android",
+                         target_os = "dragonfly",
+                         target_os = "freebsd",

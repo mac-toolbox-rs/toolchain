@@ -1,0 +1,26 @@
+--- a/src/thread_parker/unix.rs
++++ b/src/thread_parker/unix.rs
+@@ -129,12 +129,12 @@
+ impl ThreadParker {
+     /// No initialization is needed on platforms which don't support selecting
+     /// the condvar clock.
+-    #[cfg(any(target_vendor = "apple", target_os = "espidf", target_os = "l4re"))]
++    #[cfg(any(target_vendor = "apple", target_os = "espidf", target_os = "l4re", target_os = "macosclassic"))]
+     #[inline]
+     unsafe fn init(&self) {}
+ 
+     /// Initializes the condvar to use CLOCK_MONOTONIC instead of CLOCK_REALTIME.
+-    #[cfg(not(any(target_vendor = "apple", target_os = "espidf", target_os = "l4re")))]
++    #[cfg(not(any(target_vendor = "apple", target_os = "espidf", target_os = "l4re", target_os = "macosclassic")))]
+     #[inline]
+     unsafe fn init(&self) {
+         let mut attr = MaybeUninit::<libc::pthread_condattr_t>::uninit();
+@@ -191,7 +191,7 @@
+ #[inline]
+ fn timespec_now() -> libc::timespec {
+     let mut now = MaybeUninit::<libc::timespec>::uninit();
+-    let clock = if cfg!(any(target_os = "espidf", target_os = "l4re")) {
++    let clock = if cfg!(any(target_os = "espidf", target_os = "l4re", target_os = "macosclassic")) {
+         // These platforms don't support pthread_condattr_setclock, so we need
+         // to specify the timeout in CLOCK_REALTIME.
+         libc::CLOCK_REALTIME

@@ -1,0 +1,58 @@
+--- a/src/stdio.rs
++++ b/src/stdio.rs
+@@ -13,24 +13,24 @@
+ pub(crate) fn stdio_transport() -> (Sender<Message>, Receiver<Message>, IoThreads) {
+     let (drop_sender, drop_receiver) = bounded::<Message>(0);
+     let (writer_sender, writer_receiver) = bounded::<Message>(0);
+-    let writer = thread::Builder::new()
++    let writer = thread::Builder::new().stack_size(256 * 1024)
+         .name("LspServerWriter".to_owned())
+         .spawn(move || {
+             let stdout = stdout();
+             let mut stdout = stdout.lock();
+             writer_receiver.into_iter().try_for_each(|it| {
+-                let result = it.write(&mut stdout);
++                let result = { note("-->", &it); it.write(&mut stdout) };
+                 let _ = drop_sender.send(it);
+                 result
+             })
+         })
+         .unwrap();
+-    let dropper = thread::Builder::new()
++    let dropper = thread::Builder::new().stack_size(256 * 1024)
+         .name("LspMessageDropper".to_owned())
+         .spawn(move || drop_receiver.into_iter().for_each(drop))
+         .unwrap();
+     let (reader_sender, reader_receiver) = bounded::<Message>(0);
+-    let reader = thread::Builder::new()
++    let reader = thread::Builder::new().stack_size(256 * 1024)
+         .name("LspServerReader".to_owned())
+         .spawn(move || {
+             let stdin = stdin();
+@@ -39,6 +39,7 @@
+                 let is_exit = matches!(&msg, Message::Notification(n) if n.is_exit());
+ 
+                 debug!("sending message {msg:#?}");
++                note("<--", &msg);
+                 if let Err(e) = reader_sender.send(msg) {
+                     return Err(io::Error::other(e));
+                 }
+@@ -87,5 +88,18 @@
+                 std::panic::panic_any(err);
+             }
+         }
++    }
++}
++
++/// RA_TIMES: when each message went by, in milliseconds.
++fn note(way: &str, msg: &Message) {
++    static START: std::sync::OnceLock<Option<std::time::Instant>> = std::sync::OnceLock::new();
++    if let Some(start) = START.get_or_init(|| std::env::var_os("RA_TIMES").map(|_| std::time::Instant::now())) {
++        let what = match msg {
++            Message::Request(r) => format!("{} ({})", r.method, r.id),
++            Message::Response(r) => format!("answer ({})", r.id),
++            Message::Notification(n) => n.method.clone(),
++        };
++        eprintln!("{:7} {way} {what}", start.elapsed().as_millis());
+     }
+ }
