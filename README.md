@@ -86,7 +86,8 @@ rustflags = ["-C", "link-arg=--mac-creator=HELO", "-C", "link-arg=--mac-size=409
 ```
 
 `--mac-name`, `--mac-creator`, `--mac-type`, `--mac-size` (the memory partition, in KiB),
-`--mac-min-size`, `--mac-stack` and `--mac-stack-paint`, and for a program that uses std the
+`--mac-min-size`, `--mac-high-level-events=0` (the program takes no Apple events, such as the Finder's
+"open documents" and "quit"; without it, it does), `--mac-stack` and `--mac-stack-paint`, and for a program that uses std the
 C library's memory plan: `--mac-pool`, `--mac-pool-min`, `--mac-toolbox`, `--mac-threads`,
 `--mac-thread-stack`, `--mac-proxies`, `--mac-overflow-max` and `--mac-mem-flags` (the linker
 then computes the partition from them). `linker/src/main.rs` describes them and the
