@@ -124,6 +124,7 @@ jobs:
       - name: Package
         run: |
           python3 scripts/package.py components --toolchain toolchain --out dist
+          python3 scripts/package.py clang --llvm llvm-install --sources sources.env --host ${{ matrix.host }} --out dist
           # The classic targets' std is published once, from x86_64 Linux (the manifest's choice);
           # the other hosts' copies have the same name and would replace it when the files meet.
           if [ "${{ matrix.host }}" != x86_64-unknown-linux-gnu ]; then
@@ -171,6 +172,12 @@ jobs:
           rustup +nightly component list --installed
           cargo +nightly -vV
           sh scripts/test-toolchain.sh +nightly "$RUNNER_TEMP/work-rustup"
+      # C and C++: clang and the linkers alone, as MacBash's builds take them.
+      - name: Use the clang download
+        run: |
+          mkdir -p "$RUNNER_TEMP/clang"
+          tar -xJf dist/clang-classic-mac-nightly-${{ matrix.host }}.tar.xz -C "$RUNNER_TEMP/clang" --strip-components 1
+          sh scripts/test-clang.sh "$RUNNER_TEMP/clang"
       - name: Install the one-folder download
         run: |
           export RUSTUP_HOME="$RUNNER_TEMP/rustup-link"
