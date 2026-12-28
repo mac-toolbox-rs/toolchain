@@ -55,6 +55,14 @@ installed under the name that Rust's own nightly of that date would have
 nightly. Install a dated toolchain, in a shell where the variable is set only for that command,
 or use the `classic-mac` install above, which has no such clash.
 
+## clang alone
+
+For programs in C and C++, each [release](https://github.com/mac-toolbox-rs/toolchain/releases) also has
+`clang-classic-mac-nightly-<host>.tar.xz`: clang, the linkers `pef-ld` (PowerPC) and `code-ld` (68k), and `llvm-ar`, `llvm-nm`,
+`llvm-ranlib`, `llvm-objcopy` and `llvm-strip`, in one folder. It has no headers or libraries of the Mac: those are in
+[mac-sdk](https://github.com/mac-toolbox-rs/mac-sdk), whose scripts build the C library with this clang. `sources.env` in the
+folder names the commits of the SDK and of picolibc that the release was made with.
+
 ## What a build gives you
 
 ```

@@ -2,6 +2,7 @@
 """Make the downloads from a toolchain that build-toolchain.sh built.
 
     package.py components --toolchain DIR --out DIST
+    package.py clang --llvm DIR --sources FILE --host HOST --out DIST
     package.py manifest --dist DIST --base-url URL --date YYYY-MM-DD --out DIR
 
 `components` writes, for the host the toolchain was built on:
@@ -18,6 +19,14 @@
 The rustc component holds the toolchain's share/ folder, so the host agent
 (share/classic-mac/agent.bin, a Mac file that is the same for every host) comes with every
 install, by rustup or as one folder, at $(rustc --print sysroot)/share/classic-mac/agent.bin.
+
+`clang` writes, from the LLVM that build-llvm.sh installed:
+
+    DIST/clang-classic-mac-nightly-<host>.tar.xz
+
+one folder with clang, clang++, the linkers pef-ld and code-ld, ar, nm, ranlib, objcopy and strip, for
+C and C++ programs (rustup has no part in it), and sources.env, which names the commits of the SDK
+and of picolibc that go with it.
 
 `manifest` reads the <host>.json files of one or more hosts that were gathered in one DIST
 folder and writes what a rustup dist server holds:
@@ -164,6 +173,44 @@ def components(args):
         f.write("\n")
 
 
+def clang(args):
+    """What is needed to compile and link C and C++: the programs, and clang's own headers."""
+    root = os.path.abspath(args.llvm)
+    names = ["clang", "clang++", "lld", "pef-ld", "code-ld", "llvm-ar", "llvm-nm", "llvm-ranlib", "llvm-objcopy", "llvm-strip"]
+    programs = set()
+    for name in names:
+        path = os.path.join("bin", name)
+        while True:                 # a program of several names is a link to one file
+            if not os.path.lexists(os.path.join(root, path)):
+                sys.exit(f"{root} has no {path}")
+            programs.add(path)
+            if not os.path.islink(os.path.join(root, path)):
+                break
+            link = os.readlink(os.path.join(root, path))
+            if os.path.isabs(link):
+                sys.exit(f"{path} in {root} is a link out of it: {link}")
+            path = os.path.normpath(os.path.join("bin", link))
+    headers = files_under(root, "lib", "clang")
+    if not any(f.endswith("/include/stddef.h") for f in headers):
+        sys.exit(f"{root} has no headers of clang's")
+    top = f"clang-classic-mac-nightly-{args.host}"
+    os.makedirs(args.out, exist_ok=True)
+    path = os.path.join(args.out, top + ".tar.xz")
+    with tarfile.open(path, "w:xz") as tar:
+        seen = set()
+        for f in sorted(programs) + headers:
+            add_dirs(tar, f"{top}/{f}", seen)
+            if os.path.islink(os.path.join(root, f)):
+                info = tarfile.TarInfo(f"{top}/{f}")
+                info.type = tarfile.SYMTYPE
+                info.linkname = os.readlink(os.path.join(root, f))
+                tar.addfile(info)
+            else:
+                add_file(tar, os.path.join(root, f), f"{top}/{f}")
+        add_file(tar, args.sources, f"{top}/sources.env")
+    print(f"{os.path.basename(path)}: {os.path.getsize(path) >> 20} MiB", file=sys.stderr)
+
+
 def manifest(args):
     hosts = {}
     for name in sorted(os.listdir(args.dist)):
@@ -240,6 +287,10 @@ def manifest(args):
     for h in order:
         keep |= {hosts[h]["files"][k]["file"] for k in ("rustc", "cargo", "toolchain")}
     keep |= {item["file"] for item in std.values()}
+    clangs = [f"clang-classic-mac-nightly-{h}.tar.xz" for h in order]
+    for name in clangs:
+        if not os.path.isfile(os.path.join(args.dist, name)):
+            sys.exit(f"{name} is not in {args.dist}")
     wanted = {i["file"]: i["sha256"] for h in order for i in hosts[h]["files"].values()
               if i["file"] in keep and (h == order[0] or i["file"] not in
                                         {j["file"] for j in hosts[order[0]]["files"].values()})}
@@ -247,7 +298,7 @@ def manifest(args):
         if sha256(os.path.join(args.dist, name)) != digest:
             sys.exit(f"{name} in {args.dist} is not the file its host's .json describes")
     with open(os.path.join(args.out, "release-files.txt"), "w") as f:
-        f.write("".join(name + "\n" for name in sorted(keep)))
+        f.write("".join(name + "\n" for name in sorted(keep) + clangs))
     print(f"{version}, {args.date}: {', '.join(order)}", file=sys.stderr)
 
 
@@ -258,6 +309,12 @@ def main():
     p.add_argument("--toolchain", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(run=components)
+    p = sub.add_parser("clang")
+    p.add_argument("--llvm", required=True)
+    p.add_argument("--sources", required=True)
+    p.add_argument("--host", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(run=clang)
     p = sub.add_parser("manifest")
     p.add_argument("--dist", required=True)
     p.add_argument("--base-url", required=True)
